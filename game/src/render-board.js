@@ -253,10 +253,42 @@ function drawTerrainTile(ctx, state, x, y, time) {
   ctx.strokeRect(px + 0.5, py + 0.5, TILE - 1, TILE - 1);
 }
 
+// Thin diagonal hatching clipped to one tile: strike tiles lean one way,
+// danger-zone tiles the other, so the two reds never read as the same thing.
+function hatchTile(ctx, px, py, color, slope, spacing = 15, width = 2) {
+  ctx.save();
+  roundRect(ctx, px + 3, py + 3, TILE - 6, TILE - 6, 9);
+  ctx.clip();
+  ctx.strokeStyle = color;
+  ctx.lineWidth = width;
+  ctx.beginPath();
+  for (let d = -TILE; d < TILE * 2; d += spacing) {
+    if (slope > 0) { ctx.moveTo(px + d, py); ctx.lineTo(px + d + TILE, py + TILE); }
+    else { ctx.moveTo(px + d + TILE, py); ctx.lineTo(px + d, py + TILE); }
+  }
+  ctx.stroke();
+  ctx.restore();
+}
+
 function drawOverlays(ctx, state, ui, time) {
   const pulse = 0.5 + 0.5 * Math.sin(time / 260);
-  // Range overlays with real fill, legible on the shrunk cover:
-  // blue = can move there, red = can strike there, purple = both.
+  // Danger zone first, underneath everything: pale red tint + diagonal
+  // hatching on every tile pirates can attack next turn. It never covers
+  // the hero's own move/strike overlay drawn over it.
+  if (ui.dangerOn && ui.dangerTiles) {
+    for (const tile of ui.dangerTiles.values()) {
+      const px = BOARD_X + tile.x * TILE, py = BOARD_Y + tile.y * TILE;
+      ctx.fillStyle = 'rgba(230,50,40,0.10)';
+      roundRect(ctx, px + 3, py + 3, TILE - 6, TILE - 6, 9);
+      ctx.fill();
+      hatchTile(ctx, px, py, 'rgba(255,64,48,0.42)', -1, 16, 2.2);
+    }
+  }
+  // Range overlays are translucent tints (alpha ~0.3) with firm borders:
+  // the terrain and any unit under them stay readable — the overlay
+  // annotates the board, it never hides it.
+  // Blue tint + centre dot = can move there, red tint + hatching = can
+  // strike there, pale purple tint + dot = both.
   const moveKeys = new Set();
   if (ui.moveTiles) {
     for (const entry of ui.moveTiles.values())
@@ -267,16 +299,19 @@ function drawOverlays(ctx, state, ui, time) {
     for (const entry of ui.moveTiles.values()) {
       if (entry.cost === 0 || strikeKeys.has(tileKey(entry.x, entry.y))) continue;
       const px = BOARD_X + entry.x * TILE, py = BOARD_Y + entry.y * TILE;
-      ctx.fillStyle = `rgba(25,110,255,${0.48 + pulse * 0.08})`;
+      ctx.fillStyle = `rgba(30,120,255,${0.30 + pulse * 0.06})`;
       roundRect(ctx, px + 3, py + 3, TILE - 6, TILE - 6, 9);
       ctx.fill();
-      ctx.strokeStyle = '#8fd0ff';
+      ctx.strokeStyle = '#7cc4ff';
       ctx.lineWidth = 3;
       ctx.stroke();
       ctx.fillStyle = 'rgba(255,255,255,0.95)';
       ctx.beginPath();
       ctx.arc(px + TILE / 2, py + TILE / 2, 4.5, 0, Math.PI * 2);
       ctx.fill();
+      ctx.strokeStyle = 'rgba(16,60,110,0.8)';
+      ctx.lineWidth = 1.6;
+      ctx.stroke();
     }
   }
   if (ui.attackTiles) {
@@ -284,27 +319,45 @@ function drawOverlays(ctx, state, ui, time) {
       const px = BOARD_X + t.x * TILE, py = BOARD_Y + t.y * TILE;
       const both = moveKeys.has(tileKey(t.x, t.y));
       ctx.fillStyle = both
-        ? `rgba(145,32,240,${0.58 + pulse * 0.08})`
-        : `rgba(235,42,32,${0.48 + pulse * 0.08})`;
+        ? `rgba(170,95,240,${0.32 + pulse * 0.06})`
+        : `rgba(235,45,35,${0.28 + pulse * 0.06})`;
       roundRect(ctx, px + 3, py + 3, TILE - 6, TILE - 6, 9);
       ctx.fill();
-      ctx.strokeStyle = both ? '#e0aaff' : '#ff3527';
+      if (!both) hatchTile(ctx, px, py, 'rgba(255,92,72,0.62)', 1, 14, 2.2);
+      ctx.strokeStyle = both ? '#d9a5ff' : '#ff4638';
       ctx.lineWidth = 3.5;
+      roundRect(ctx, px + 3, py + 3, TILE - 6, TILE - 6, 9);
       ctx.stroke();
       if (both) {
         ctx.fillStyle = 'rgba(255,255,255,0.95)';
         ctx.beginPath();
         ctx.arc(px + TILE / 2, py + TILE / 2, 4.5, 0, Math.PI * 2);
         ctx.fill();
+        ctx.strokeStyle = 'rgba(70,25,110,0.8)';
+        ctx.lineWidth = 1.6;
+        ctx.stroke();
       }
     }
   }
-  // Ability patch (Starfall 3x3): dense orange fill, heavy border, one frame
-  // around the whole patch so its shape reads as a single blast.
-  if (ui.abilityTiles && ui.abilityTiles.length) {
+  // Mend targets: green tint + ring on each ally Mira can reach.
+  if (ui.abilityTiles && ui.abilityTiles.length && !ui.blastCenter) {
     for (const t of ui.abilityTiles) {
       const px = BOARD_X + t.x * TILE, py = BOARD_Y + t.y * TILE;
-      ctx.fillStyle = `rgba(255,105,0,${0.50 + pulse * 0.12})`;
+      ctx.fillStyle = `rgba(46,200,110,${0.26 + pulse * 0.06})`;
+      roundRect(ctx, px + 3, py + 3, TILE - 6, TILE - 6, 9);
+      ctx.fill();
+      ctx.strokeStyle = '#58d977';
+      ctx.lineWidth = 3;
+      ctx.stroke();
+    }
+  }
+  // Ability patch (Starfall 3x3): translucent orange tint — terrain still
+  // reads through it — heavy border, one frame around the whole patch so
+  // its shape reads as a single blast.
+  if (ui.abilityTiles && ui.abilityTiles.length && ui.blastCenter) {
+    for (const t of ui.abilityTiles) {
+      const px = BOARD_X + t.x * TILE, py = BOARD_Y + t.y * TILE;
+      ctx.fillStyle = `rgba(255,105,0,${0.34 + pulse * 0.08})`;
       ctx.fillRect(px + 2, py + 2, TILE - 4, TILE - 4);
       ctx.strokeStyle = 'rgba(255,170,60,0.9)';
       ctx.lineWidth = 2;
@@ -688,8 +741,11 @@ function drawUnitPill(ctx, state, unit, ui) {
   ctx.strokeStyle = unit.side === 'hero' ? 'rgba(47,230,115,0.9)' : 'rgba(255,53,39,0.9)';
   ctx.lineWidth = 2;
   ctx.stroke();
+  // Pill fill is side colour only — heroes always green, pirates always
+  // red, matching the base ring. Class colour lives on the sprite and
+  // portrait, never on the HP pill, so the side reads at a glance.
   const frac = Math.max(0, unit.hp / unit.maxHp);
-  ctx.fillStyle = frac > 0.5 ? '#58d977' : frac > 0.28 ? '#ffb347' : '#ff5a4d';
+  ctx.fillStyle = unit.side === 'hero' ? '#2fbf5a' : '#d93a30';
   if (frac > 0) {
     roundRect(ctx, barX, barY, Math.max(10, barW * frac), 15, 5);
     ctx.fill();
@@ -782,6 +838,26 @@ function drawPreviewPill(ctx, ui) {
   ctx.fillText(text, px, py - 46);
 }
 
+// Mend-preview pill over the hovered ally: exact heal that will land,
+// after the max-HP cap, mirroring the side panel forecast.
+function drawHealPreviewPill(ctx, ui) {
+  if (!ui.healPreview) return;
+  const { target, forecast } = ui.healPreview;
+  const { px, py } = tileCenter(target.x, target.y);
+  const text = `+${forecast.amount} HP`;
+  ctx.font = '900 19px Trebuchet MS, sans-serif';
+  const w = ctx.measureText(text).width + 22;
+  ctx.fillStyle = 'rgba(18,84,44,0.96)';
+  roundRect(ctx, px - w / 2, py - 68, w, 30, 9);
+  ctx.fill();
+  ctx.strokeStyle = '#58d977';
+  ctx.lineWidth = 2.5;
+  ctx.stroke();
+  ctx.fillStyle = '#ffffff';
+  ctx.textAlign = 'center';
+  ctx.fillText(text, px, py - 46);
+}
+
 function drawEffects(ctx, state) {
   for (const fx of state.fx) {
     if (fx.kind === 'floater') {
@@ -847,6 +923,7 @@ export function drawBoard(ctx, state, ui, time) {
   for (const unit of sorted) drawUnitPill(ctx, state, unit, ui);
   drawBlastPreview(ctx, ui);
   drawPreviewPill(ctx, ui);
+  drawHealPreviewPill(ctx, ui);
   // Fallen marker for a just-defeated unit kept on stage (victory shot).
   for (const unit of state.units) {
     if (unit.alive || !unit.fallenShown) continue;

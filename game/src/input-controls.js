@@ -34,12 +34,14 @@ const KEY_COMMANDS = {
   Enter: 'confirm',
   Escape: 'cancel',
   q: 'ability', Q: 'ability',
+  d: 'danger', D: 'danger',
+  u: 'undo', U: 'undo',
   h: 'help', H: 'help',
   m: 'mute', M: 'mute',
-  w: 'cursor-up', W: 'cursor-up', ArrowUp: 'cursor-up',
-  s: 'cursor-down', S: 'cursor-down', ArrowDown: 'cursor-down',
-  a: 'cursor-left', A: 'cursor-left', ArrowLeft: 'cursor-left',
-  d: 'cursor-right', D: 'cursor-right', ArrowRight: 'cursor-right',
+  ArrowUp: 'cursor-up',
+  ArrowDown: 'cursor-down',
+  ArrowLeft: 'cursor-left',
+  ArrowRight: 'cursor-right',
   1: 'hero-1', 2: 'hero-2', 3: 'hero-3', 4: 'hero-4', 5: 'hero-5',
 };
 

@@ -11,13 +11,17 @@ export function buttonRects() {
     mute: { x: 1058, y: 10, w: 78, h: 38 },
     help: { x: 1142, y: 10, w: 62, h: 38 },
     restart: { x: 1212, y: 10, w: 56, h: 38 },
-    ability: { x: PANEL_X, y: 508, w: 252, h: 46 },
-    wait: { x: PANEL_X + 262, y: 508, w: 156, h: 46 },
-    endTurn: { x: PANEL_X, y: 562, w: PANEL_W, h: 54 },
-    speed: { x: PANEL_X + 262, y: 508, w: 156, h: 46 },
+    ability: { x: PANEL_X, y: 506, w: 252, h: 42 },
+    wait: { x: PANEL_X + 262, y: 506, w: 156, h: 42 },
+    danger: { x: PANEL_X, y: 552, w: 205, h: 40 },
+    undo: { x: PANEL_X + 213, y: 552, w: 205, h: 40 },
+    endTurn: { x: PANEL_X, y: 596, w: PANEL_W, h: 40 },
+    speed: { x: PANEL_X + 262, y: 506, w: 156, h: 42 },
     startPrimary: { x: 470, y: 560, w: 340, h: 62 },
-    overlayPrimary: { x: 545, y: 526, w: 340, h: 52 },
-    overlaySecondary: { x: 545, y: 588, w: 340, h: 44 },
+    // Victory/defeat card sits in the middle of the board area only
+    // (board centre x=423), so the right panel stays fully visible.
+    overlayPrimary: { x: 207, y: 548, w: 212, h: 44 },
+    overlaySecondary: { x: 427, y: 548, w: 212, h: 44 },
   };
 }
 
@@ -56,10 +60,10 @@ function drawButton(ctx, rect, label, sublabel, enabled, accent = '#e4572e') {
   ctx.fillStyle = enabled ? '#ffffff' : 'rgba(255,255,255,0.55)';
   ctx.textAlign = 'center';
   if (sublabel) {
-    ctx.font = '900 19px Trebuchet MS, sans-serif';
-    ctx.fillText(label, rect.x + rect.w / 2, rect.y + 24);
-    ctx.font = 'bold 12px Trebuchet MS, sans-serif';
-    ctx.fillText(sublabel, rect.x + rect.w / 2, rect.y + 40);
+    ctx.font = '900 18px Trebuchet MS, sans-serif';
+    ctx.fillText(label, rect.x + rect.w / 2, rect.y + rect.h / 2 - 2, rect.w - 10);
+    ctx.font = 'bold 11.5px Trebuchet MS, sans-serif';
+    ctx.fillText(sublabel, rect.x + rect.w / 2, rect.y + rect.h / 2 + 14, rect.w - 10);
   } else {
     ctx.font = '900 19px Trebuchet MS, sans-serif';
     ctx.fillText(label, rect.x + rect.w / 2, rect.y + rect.h / 2 + 7);
@@ -254,12 +258,42 @@ export function drawSidePanel(ctx, state, ui, time) {
     }
   }
 
-  // Damage forecast / blast forecast / pirate threat readout
+  // Damage forecast / blast forecast / mend forecast / pirate threat readout
   panelBox(ctx, x, 374, PANEL_W, 126,
     ui.blastPreview ? 'rgba(80,40,10,0.95)'
-      : ui.preview ? 'rgba(66,26,24,0.95)' : 'rgba(13,32,44,0.92)');
+      : ui.healPreview ? 'rgba(16,58,36,0.95)'
+        : ui.preview ? 'rgba(66,26,24,0.95)' : 'rgba(13,32,44,0.92)');
   ctx.textAlign = 'left';
-  if (ui.blastPreview) {
+  if (ui.healPreview) {
+    const { healer, target, forecast } = ui.healPreview;
+    ctx.fillStyle = '#8fe6a8';
+    ctx.font = '900 15px Trebuchet MS, sans-serif';
+    ctx.fillText('MEND PREVIEW', x + 14, 386);
+    ctx.textAlign = 'right';
+    ctx.fillStyle = '#d8f4e2';
+    ctx.fillText(`${target.name} HP ${target.hp} → ${forecast.hpAfter} / ${target.maxHp}`,
+      x + PANEL_W - 14, 386);
+    ctx.textAlign = 'left';
+    ctx.fillStyle = '#ffffff';
+    ctx.font = '900 21px Trebuchet MS, sans-serif';
+    ctx.fillText(`${healer.name}  ✚  ${target.name}`, x + 14, 412);
+    ctx.font = '900 40px Trebuchet MS, sans-serif';
+    ctx.fillStyle = '#58d977';
+    ctx.fillText(`+${forecast.amount}`, x + 14, 456);
+    ctx.font = 'bold 13px Trebuchet MS, sans-serif';
+    ctx.fillStyle = '#d8ecf4';
+    ctx.fillText('HP RESTORED', x + 16, 472);
+    ctx.font = 'bold 15.5px Trebuchet MS, sans-serif';
+    ctx.fillStyle = forecast.overheal > 0 ? '#ffb347' : '#8fe6a8';
+    ctx.fillText(forecast.overheal > 0
+      ? `Overheal capped: ${forecast.overheal} HP wasted at max`
+      : 'No overheal — every point lands', x + 150, 430, PANEL_W - 164);
+    ctx.fillStyle = '#ffffff';
+    ctx.fillText(`Cooldown after: ${forecast.cooldownAfter} turns`, x + 150, 454);
+    ctx.fillStyle = '#a8d4e6';
+    ctx.font = '13px Trebuchet MS, sans-serif';
+    ctx.fillText('Click the ally to mend · Esc cancels', x + 14, 492);
+  } else if (ui.blastPreview) {
     const { caster, victims, damage, inRange } = ui.blastPreview;
     ctx.fillStyle = '#ffcf9e';
     ctx.font = '900 15px Trebuchet MS, sans-serif';
@@ -295,37 +329,63 @@ export function drawSidePanel(ctx, state, ui, time) {
     ctx.fillStyle = '#ffb3a3';
     ctx.font = '900 15px Trebuchet MS, sans-serif';
     ctx.fillText(label || 'DAMAGE PREVIEW', x + 14, 386);
+    // Enemy HP after the hit, on the title row so it is always visible.
+    ctx.textAlign = 'right';
+    ctx.fillStyle = forecast.lethal ? '#ff8a7a' : '#ffe2c4';
+    ctx.fillText(`${defender.name} HP ${defender.hp} → ${forecast.defenderHpAfter}${forecast.lethal ? ' ☠' : ''}`,
+      x + PANEL_W - 14, 386);
+    ctx.textAlign = 'left';
     ctx.fillStyle = '#ffffff';
     ctx.font = '900 21px Trebuchet MS, sans-serif';
-    ctx.fillText(`${attacker.name}  →  ${defender.name}`, x + 14, 412);
-    ctx.font = '900 40px Trebuchet MS, sans-serif';
+    ctx.fillText(`${attacker.name}  →  ${defender.name}`, x + 14, 410);
+    ctx.font = '900 38px Trebuchet MS, sans-serif';
     ctx.fillStyle = '#ffd24d';
-    ctx.fillText(`${forecast.damage}`, x + 14, 456);
+    ctx.fillText(`${forecast.damage}`, x + 14, 448);
     ctx.font = 'bold 13px Trebuchet MS, sans-serif';
     ctx.fillStyle = '#d8ecf4';
-    ctx.fillText('DAMAGE', x + 16, 472);
-    ctx.font = '900 40px Trebuchet MS, sans-serif';
+    ctx.fillText('DAMAGE', x + 16, 462);
+    ctx.font = '900 38px Trebuchet MS, sans-serif';
     ctx.fillStyle = forecast.hit >= 75 ? '#58d977' : forecast.hit >= 55 ? '#ffb347' : '#ff7a6b';
-    ctx.fillText(`${forecast.hit}%`, x + 118, 456);
+    ctx.fillText(`${forecast.hit}%`, x + 118, 448);
     ctx.font = 'bold 13px Trebuchet MS, sans-serif';
     ctx.fillStyle = '#d8ecf4';
-    ctx.fillText('HIT CHANCE', x + 120, 472);
+    ctx.fillText('HIT CHANCE', x + 120, 462);
     ctx.font = 'bold 15px Trebuchet MS, sans-serif';
     ctx.fillStyle = '#ffffff';
-    ctx.fillText(`Crit ${forecast.critChance}% → ${forecast.critDamage}`, x + 238, 430);
+    ctx.fillText(`Crit ${forecast.critChance}% → ${forecast.critDamage}`, x + 238, 426);
     ctx.fillStyle = forecast.counter ? '#ffb3a3' : '#8fe6a8';
     ctx.fillText(forecast.counter
       ? `Counter: ${forecast.counter.damage} dmg · ${forecast.counter.hit}%`
-      : 'No counterattack', x + 238, 452);
+      : 'No counterattack', x + 238, 446);
     if (forecast.lethal) {
       ctx.fillStyle = '#ff5a4d';
       ctx.font = '900 16px Trebuchet MS, sans-serif';
-      ctx.fillText('☠ LETHAL!', x + 238, 474);
+      ctx.fillText('☠ LETHAL!', x + 238, 462);
     }
-    ctx.fillStyle = '#a8d4e6';
-    ctx.font = '13px Trebuchet MS, sans-serif';
     const why = forecast.reasons.length ? forecast.reasons.join(' · ') : 'clear shot, no cover';
-    wrapText(ctx, `Why: ${why} · target on ${forecast.defenderTerrain}`, x + 14, 492, PANEL_W - 28, 15, 1);
+    if (forecast.counterCanKill) {
+      // Full-width alarm strip: the counterattack would kill the hero.
+      ctx.fillStyle = '#b02020';
+      roundRect(ctx, x + 8, 466, PANEL_W - 16, 20, 6);
+      ctx.fill();
+      ctx.strokeStyle = '#ffd24d';
+      ctx.lineWidth = 1.8;
+      ctx.stroke();
+      ctx.fillStyle = '#ffffff';
+      ctx.font = '900 14.5px Trebuchet MS, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(
+        `⚠ COUNTER CAN KILL — ${forecast.counter.damage} dmg vs ${attacker.hp} HP`,
+        x + PANEL_W / 2, 480);
+      ctx.textAlign = 'left';
+      ctx.fillStyle = '#a8d4e6';
+      ctx.font = '12px Trebuchet MS, sans-serif';
+      wrapText(ctx, `Why: ${why} · target on ${forecast.defenderTerrain}`, x + 14, 496, PANEL_W - 28, 13, 1);
+    } else {
+      ctx.fillStyle = '#a8d4e6';
+      ctx.font = '13px Trebuchet MS, sans-serif';
+      wrapText(ctx, `Why: ${why} · target on ${forecast.defenderTerrain}`, x + 14, 486, PANEL_W - 28, 15, 1);
+    }
   } else if (ui.hoverUnit && ui.hoverUnit.side === 'enemy') {
     // Pirate threat readout: not a copy of the unit card above — what this
     // pirate can reach, who the AI will hunt, and how to answer it.
@@ -351,21 +411,28 @@ export function drawSidePanel(ctx, state, ui, time) {
     ctx.fillText(state.activeEnemyId === u.id ? 'PIRATE THREAT · ACTING NOW' : 'PIRATE THREAT', x + 14, 386);
     ctx.fillStyle = '#ffffff';
     ctx.font = '900 22px Trebuchet MS, sans-serif';
-    ctx.fillText(`${u.name} — ${u.title}`, x + 14, 414);
-    ctx.font = 'bold 15.5px Trebuchet MS, sans-serif';
+    ctx.fillText(`${u.name} — ${u.title}`, x + 14, 410);
+    ctx.font = 'bold 15px Trebuchet MS, sans-serif';
     ctx.fillStyle = '#ffd9d2';
     ctx.fillText(
       `Threat reach ${reach} tiles (move ${u.move} + range ${u.range}) · hits for ${u.damage}` +
       `${u.cooldownLeft > 0 ? '' : ` · ★ ${u.ability.name} READY`}`,
-      x + 14, 438, PANEL_W - 28);
+      x + 14, 432, PANEL_W - 28);
     ctx.fillStyle = inDanger.length ? '#ffb3a3' : '#8fe6a8';
     ctx.fillText(inDanger.length
       ? `In danger: ${inDanger.map((h) => h.name).join(', ')} — AI hunts ${likely.name} (${likely.hp} HP)`
       : 'No hero inside its reach this turn.',
-      x + 14, 460, PANEL_W - 28);
+      x + 14, 452, PANEL_W - 28);
     ctx.fillStyle = '#d8ecf4';
     ctx.fillText(`On ${terrain.name} (${terrain.note}). ${tips[u.key] || ''}`,
-      x + 14, 482, PANEL_W - 28);
+      x + 14, 472, PANEL_W - 28);
+    if (ui.dangerOn && ui.dangerThreat) {
+      ctx.fillStyle = '#ff8a7a';
+      ctx.font = '900 13.5px Trebuchet MS, sans-serif';
+      ctx.fillText(
+        `⚠ Danger zone: hover tile threatened by ${ui.dangerThreat.count} pirate${ui.dangerThreat.count === 1 ? '' : 's'} next turn`,
+        x + 14, 491, PANEL_W - 28);
+    }
   } else if (ui.hoverUnit) {
     const u = ui.hoverUnit;
     ctx.fillStyle = '#8fe6a8';
@@ -380,7 +447,15 @@ export function drawSidePanel(ctx, state, ui, time) {
     wrapText(ctx,
       `Standing on ${terrain.name} (${terrain.note}). ` +
       `★ ${u.ability.name}: ${u.ability.text} Click ${u.name} to command.`,
-      x + 14, 440, PANEL_W - 28, 20, 3);
+      x + 14, 438, PANEL_W - 28, 19, 2);
+    if (ui.dangerOn && ui.dangerThreat) {
+      ctx.fillStyle = ui.dangerThreat.count ? '#ff8a7a' : '#8fe6a8';
+      ctx.font = '900 14.5px Trebuchet MS, sans-serif';
+      ctx.fillText(ui.dangerThreat.count
+        ? `⚠ ${u.name}'s tile: threatened by ${ui.dangerThreat.count} pirate${ui.dangerThreat.count === 1 ? '' : 's'} next turn`
+        : `✓ ${u.name}'s tile is outside every pirate's reach`,
+        x + 14, 484, PANEL_W - 28);
+    }
   } else {
     ctx.fillStyle = '#ffd24d';
     ctx.font = '900 15px Trebuchet MS, sans-serif';
@@ -388,21 +463,28 @@ export function drawSidePanel(ctx, state, ui, time) {
     ctx.fillStyle = '#e8f4f8';
     ctx.font = 'bold 16px Trebuchet MS, sans-serif';
     const lines = [
-      '1 · Click a hero — blue = move, red = strike, purple = both.',
+      '1 · Click a hero — blue tint moves, red strikes, purple both.',
       '2 · Hover a pirate in range to preview damage & counter.',
       '3 · Click the pirate to attack, or ★ ability, then a target.',
       'Pinewood & bastion give cover. High rock adds range!',
     ];
-    lines.forEach((line, i) => ctx.fillText(line, x + 14, 414 + i * 22, PANEL_W - 24));
+    lines.forEach((line, i) => ctx.fillText(line, x + 14, 412 + i * 21, PANEL_W - 24));
+    if (ui.dangerOn && ui.dangerThreat) {
+      ctx.fillStyle = ui.dangerThreat.count ? '#ff8a7a' : '#8fe6a8';
+      ctx.font = '900 14px Trebuchet MS, sans-serif';
+      ctx.fillText(
+        `⚠ Danger zone ON: hover tile threatened by ${ui.dangerThreat.count} pirate${ui.dangerThreat.count === 1 ? '' : 's'}`,
+        x + 14, 492, PANEL_W - 24);
+    }
   }
 
-  // Action buttons
+  // Action buttons: ability/wait, then danger-zone toggle + undo move,
+  // then end turn. Danger stays live during the pirate phase too.
   const buttons = buttonRects();
   const selected = ui.selectedUnit;
   if (state.phase === 'enemy') {
     drawButton(ctx, buttons.ability, 'PIRATES MOVING…', 'watch the fog', false, '#7a3b2e');
     drawButton(ctx, buttons.speed, ui.fastEnemy ? 'SPEED ×3' : 'SPEED ×1', 'click to toggle', true, '#2b5a73');
-    drawButton(ctx, buttons.endTurn, 'ENEMY TURN', 'your heroes brace…', false, '#7a3b2e');
   } else {
     const abilityReady = selected && !selected.hasActed && selected.cooldownLeft <= 0;
     drawButton(ctx, buttons.ability,
@@ -411,6 +493,16 @@ export function drawSidePanel(ctx, state, ui, time) {
       Boolean(abilityReady || ui.mode === 'ability'), '#7a4a9c');
     drawButton(ctx, buttons.wait, 'WAIT', selected && !selected.hasActed ? 'end this hero' : '—',
       Boolean(selected && !selected.hasActed), '#2b5a73');
+  }
+  drawButton(ctx, buttons.danger,
+    ui.dangerOn ? '⚠ DANGER: ON' : '⚠ DANGER ZONE',
+    'pirate reach next turn · D', true, ui.dangerOn ? '#b02020' : '#5a3a3a');
+  drawButton(ctx, buttons.undo, '↩ UNDO MOVE',
+    ui.undoAvailable && selected ? `${selected.name} back to start · U` : 'after moving, before acting · U',
+    Boolean(ui.undoAvailable), '#2b5a73');
+  if (state.phase === 'enemy') {
+    drawButton(ctx, buttons.endTurn, 'ENEMY TURN', 'your heroes brace…', false, '#7a3b2e');
+  } else {
     const readyCount = livingHeroes(state).filter((u) => !u.hasActed).length;
     drawButton(ctx, buttons.endTurn, 'END TURN  ⏎',
       readyCount ? `${readyCount} hero${readyCount > 1 ? 'es' : ''} still ready` : 'all heroes done — send the pirates in',
@@ -418,51 +510,72 @@ export function drawSidePanel(ctx, state, ui, time) {
   }
 
   // Battle log
-  panelBox(ctx, x, 624, PANEL_W, 96, 'rgba(8,20,30,0.92)');
+  panelBox(ctx, x, 642, PANEL_W, 78, 'rgba(8,20,30,0.92)');
   ctx.textAlign = 'left';
   ctx.fillStyle = '#ffd24d';
   ctx.font = '900 13px Trebuchet MS, sans-serif';
-  ctx.fillText('BATTLE LOG', x + 14, 644);
-  ctx.font = '13.5px Trebuchet MS, sans-serif';
+  ctx.fillText('BATTLE LOG', x + 14, 659);
+  ctx.font = '13px Trebuchet MS, sans-serif';
   const lines = state.log.slice(-4);
   lines.forEach((line, i) => {
     ctx.fillStyle = i === lines.length - 1 ? '#ffffff' : '#a9c6d4';
-    wrapText(ctx, line, x + 14, 664 + i * 17, PANEL_W - 28, 15, 1);
+    wrapText(ctx, line, x + 14, 675 + i * 14.5, PANEL_W - 28, 14, 1);
   });
 }
 
 export function drawBottomStrip(ctx, state, ui) {
   panelBox(ctx, 16, 728, 1248, 60, 'rgba(10,26,38,0.92)');
-  // Swatches match the board exactly: terrain hues, then overlay fills.
+  // Swatches match the board exactly: terrain hues, then the translucent
+  // overlay tints (drawn over a meadow chip, as on the board) with their
+  // hatching, so the legend teaches the same language.
   const legend = [
-    ['#2e5c39', 'Pine −20%'],
-    ['#c8a869', 'Rock +rng·dmg'],
-    ['#4e7268', 'Swamp slow'],
-    ['#8d9299', 'Bastion −15%'],
-    ['#1d5f7a', 'Sea ✕'],
-    ['#2378ff', 'Blue move'],
-    ['#eb2a20', 'Red strike'],
-    ['#9b37e6', 'Purple both'],
-    ['#ff6900', 'Orange 3×3'],
+    ['#2e5c39', 'Pine −20%', null],
+    ['#c8a869', 'Rock +rng·dmg', null],
+    ['#4e7268', 'Swamp slow', null],
+    ['#8d9299', 'Bastion −15%', null],
+    ['#1d5f7a', 'Sea ✕', null],
+    ['rgba(30,120,255,0.55)', 'Move ·', null],
+    ['rgba(235,45,35,0.5)', 'Strike', 'strike'],
+    ['rgba(170,95,240,0.55)', 'Both ·', null],
+    ['rgba(255,105,0,0.6)', '3×3 blast', null],
+    ['rgba(230,50,40,0.25)', 'Danger D', 'danger'],
   ];
   ctx.textAlign = 'left';
   let lx = 28;
   ctx.font = 'bold 12.5px Trebuchet MS, sans-serif';
-  for (const [color, label] of legend) {
+  for (const [color, label, hatch] of legend) {
+    ctx.fillStyle = '#8ab856';
+    roundRect(ctx, lx, 740, 16, 16, 4);
+    ctx.fill();
     ctx.fillStyle = color;
     roundRect(ctx, lx, 740, 16, 16, 4);
     ctx.fill();
+    if (hatch) {
+      ctx.save();
+      roundRect(ctx, lx, 740, 16, 16, 4);
+      ctx.clip();
+      ctx.strokeStyle = hatch === 'danger' ? 'rgba(255,64,48,0.95)' : 'rgba(255,92,72,0.95)';
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      for (let d = -16; d < 32; d += 6) {
+        if (hatch === 'strike') { ctx.moveTo(lx + d, 740); ctx.lineTo(lx + d + 16, 756); }
+        else { ctx.moveTo(lx + d + 16, 740); ctx.lineTo(lx + d, 756); }
+      }
+      ctx.stroke();
+      ctx.restore();
+    }
     ctx.strokeStyle = 'rgba(255,255,255,0.55)';
+    roundRect(ctx, lx, 740, 16, 16, 4);
     ctx.stroke();
     ctx.fillStyle = '#e8f4f8';
     ctx.fillText(label, lx + 21, 753);
-    lx += 26 + ctx.measureText(label).width + 11;
+    lx += 26 + ctx.measureText(label).width + 10;
   }
   ctx.fillStyle = '#9fc6d8';
   ctx.font = 'bold 13.5px Trebuchet MS, sans-serif';
   ctx.fillText(
-    'Mouse: click hero → blue moves · purple moves or strikes · red-bracket pirate attacks · hover = preview    ' +
-    'Keys: Tab next hero · WASD/arrows cursor · Enter confirm · 1–5 hero · Space end turn · Esc cancel · H help · M mute',
+    'Mouse: click hero → blue tint moves · purple tint moves or strikes · red-bracket pirate attacks · hover = preview    ' +
+    'Keys: Tab next hero · arrows cursor · Enter confirm · 1–5 hero · Q ability · D danger · U undo · Space end turn · Esc · H help · M mute',
     30, 778, 1220);
   if (ui.message) {
     ctx.textAlign = 'right';
@@ -537,9 +650,9 @@ export function drawStartOverlay(ctx, state, time) {
   ctx.fillStyle = '#e8f4f8';
   ctx.font = 'bold 18px Trebuchet MS, sans-serif';
   const lines = [
-    'Click a hero: blue tiles move, red strike, purple does both.',
+    'Click a hero: blue tint moves, red tint strikes, purple does both.',
     'Hover any pirate to preview damage, hit % and counterattack — then commit.',
-    'Pinewood hides you, high rock extends your reach, swamp slows boots.',
+    '⚠ Danger zone (D) hatches every tile pirates can hit next turn. U undoes a move.',
     'Rout the fog-pirates across 3 missions. Every hero, every tile, matters.',
   ];
   lines.forEach((line, i) => ctx.fillText(line, 640, y + 352 + i * 27));
@@ -549,53 +662,61 @@ export function drawStartOverlay(ctx, state, time) {
 
 export function drawEndOverlay(ctx, state, time) {
   const victory = state.screen === 'victory';
-  // Compact card parked over the panel side, light dim: the board and the
-  // heroes still standing on it stay visible instead of hiding behind a modal.
-  const cx = 715;
-  const { x, y } = overlayCard(ctx, 540, 420, 0.30, cx, 432);
+  // Compact card centred on the board area only, dimming just the board:
+  // the right panel stays fully visible and the board's edge tiles and
+  // units around the card remain in view.
+  const cx = BOARD_X + BOARD_W / 2, cy = BOARD_Y + BOARD_H / 2 + 12;
+  const w = 460, h = 360, x = cx - w / 2, y = cy - h / 2;
+  ctx.fillStyle = 'rgba(4,12,20,0.28)';
+  ctx.fillRect(BOARD_X - 4, BOARD_Y - 4, BOARD_W + 8, BOARD_H + 8);
+  panelBox(ctx, x, y, w, h, 'rgba(10,30,44,0.97)');
+  ctx.strokeStyle = '#ffd24d';
+  ctx.lineWidth = 3;
+  roundRect(ctx, x, y, w, h, 12);
+  ctx.stroke();
   ctx.textAlign = 'center';
   ctx.fillStyle = victory ? '#ffd24d' : '#ff7a6b';
-  ctx.font = '900 44px Trebuchet MS, sans-serif';
-  ctx.fillText(victory ? 'THE LIGHT HOLDS!' : 'THE FOG WINS…', cx, y + 56);
+  ctx.font = '900 40px Trebuchet MS, sans-serif';
+  ctx.fillText(victory ? 'THE LIGHT HOLDS!' : 'THE FOG WINS…', cx, y + 48);
   ctx.fillStyle = '#ffffff';
-  ctx.font = 'bold 17px Trebuchet MS, sans-serif';
+  ctx.font = 'bold 16px Trebuchet MS, sans-serif';
   ctx.fillText(victory
     ? `${state.mission.title} — cleared!`
-    : 'Every lantern-keeper has fallen… this time.', cx, y + 84);
+    : 'Every lantern-keeper has fallen… this time.', cx, y + 74, w - 24);
   if (victory) {
     const stars = missionStars(state);
-    ctx.font = '54px Trebuchet MS, sans-serif';
+    ctx.font = '48px Trebuchet MS, sans-serif';
     for (let i = 0; i < 3; i++) {
       ctx.fillStyle = i < stars ? '#ffd24d' : 'rgba(255,255,255,0.22)';
-      ctx.fillText('★', cx + (i - 1) * 72, y + 140);
+      ctx.fillText('★', cx + (i - 1) * 64, y + 122);
     }
   }
   // Mission report: turns vs par, heroes standing, pirates sunk, star rules.
   const standing = livingHeroes(state).length;
   ctx.fillStyle = '#ffffff';
-  ctx.font = '900 17.5px Trebuchet MS, sans-serif';
+  ctx.font = '900 16.5px Trebuchet MS, sans-serif';
   ctx.fillText(
     `Turns ${state.turn} (par ${state.mission.parTurns})  ·  Heroes standing ${standing}/5  ·  ` +
     `Pirates sunk ${state.piratesSunk}`,
-    cx, y + (victory ? 170 : 122));
+    cx, y + (victory ? 150 : 110), w - 20);
   ctx.fillStyle = '#a8d4e6';
-  ctx.font = 'bold 13.5px Trebuchet MS, sans-serif';
+  ctx.font = 'bold 13px Trebuchet MS, sans-serif';
   ctx.fillText(
     `★ clear   ★★ within par+2 turns   ★★★ 4+ heroes within par`,
-    cx, y + (victory ? 190 : 144));
+    cx, y + (victory ? 170 : 132));
   const heroes = state.units.filter((u) => u.side === 'hero');
   heroes.forEach((hero, i) => {
-    const hx = x + 66 + i * 102;
+    const hx = x + 50 + i * 90;
     ctx.globalAlpha = hero.alive ? 1 : 0.35;
     ctx.strokeStyle = hero.alive ? '#2fe673' : '#ff3527';
     ctx.lineWidth = 4;
     ctx.beginPath();
-    ctx.ellipse(hx, y + 266, 26, 8, 0, 0, Math.PI * 2);
+    ctx.ellipse(hx, y + 248, 24, 7.5, 0, 0, Math.PI * 2);
     ctx.stroke();
-    drawUnitFigure(ctx, hero, hx, y + 246, 1.08, time);
+    drawUnitFigure(ctx, hero, hx, y + 230, 1.0, time);
     ctx.fillStyle = '#ffffff';
-    ctx.font = '900 15px Trebuchet MS, sans-serif';
-    ctx.fillText(hero.alive ? `${hero.name} ${hero.hp} HP` : `${hero.name} ✕`, hx, y + 292);
+    ctx.font = '900 14.5px Trebuchet MS, sans-serif';
+    ctx.fillText(hero.alive ? `${hero.name} ${hero.hp} HP` : `${hero.name} ✕`, hx, y + 274);
     ctx.globalAlpha = 1;
   });
   // Two buttons, two genuinely different destinations.
@@ -616,27 +737,33 @@ export function drawHelpOverlay(ctx) {
   ctx.font = '900 36px Trebuchet MS, sans-serif';
   ctx.fillText('COMMANDER’S HANDBOOK', x + 40, y + 58);
   ctx.fillStyle = '#e8f4f8';
-  ctx.font = 'bold 17px Trebuchet MS, sans-serif';
+  ctx.font = 'bold 16px Trebuchet MS, sans-serif';
   const lines = [
-    'MOUSE — Click a hero to select: blue tiles are movement (terrain costs apply),',
-    'red tiles are strike range, purple tiles do both. Click a blue tile to move,',
-    'click a red-bracketed pirate to attack. Hover any pirate for the damage preview:',
-    'damage, hit %, crit, counterattack and exactly why cover changes the odds.',
+    'MOUSE — Click a hero: blue tint + dot is movement (terrain costs apply), red tint',
+    '+ hatching is strike range, purple tint does both — terrain shows through every',
+    'overlay. Click a blue tile to move, a red-bracketed pirate to attack. Hover any',
+    'pirate for the damage preview: damage, hit %, crit, counterattack, enemy HP after',
+    'the hit, and exactly why cover changes the odds. ⚠ warns if the counter can kill.',
+    '',
+    'DANGER ZONE — ⚠ DANGER button (or D) hatches every tile pirates can attack next',
+    'turn (their move + range, terrain and sea respected). Hover a tile to see how',
+    'many pirates threaten it. UNDO MOVE (or U) takes back a move before you attack,',
+    'use an ability or wait — full movement restored.',
     '',
     'ABILITIES — ★ button (or Q), then click a target. Bram shields, Sela snipes at',
-    'range 5, Mira mends 13 HP, Kip dashes 4 extra tiles, Orin blasts a 3×3 Starfall.',
-    'Cooldowns tick down each of your turns.',
+    'range 5, Mira mends 13 HP (hover an ally for the heal preview, overheal capped),',
+    'Kip dashes 4 extra tiles, Orin blasts a 3×3 Starfall. Cooldowns tick down per turn.',
     '',
     'TERRAIN — Pinewood: cover −20% hit, costs 2. High rock: +1 range, +2 damage,',
     '+10% hit. Bastion: cover −15%. Swamp: costs 2, −8% hit. Sea and reef: impassable.',
     '',
-    'KEYS — Tab next hero · 1–5 pick hero · WASD/arrows move cursor · Enter confirm',
-    'Space end turn · Q ability · Esc cancel · H help · M mute. Pirates act fastest-first;',
-    'the fogcaller heals, brutes knock you back, and Captain Vex hunts your back line.',
+    'KEYS — Tab next hero · 1–5 pick hero · arrows move cursor · Enter confirm · Q ability',
+    'D danger zone · U undo move · Space end turn · Esc cancel · H help · M mute.',
+    'Pirates act fastest-first; the fogcaller heals, brutes knock you back, Vex hunts.',
   ];
-  lines.forEach((line, i) => ctx.fillText(line, x + 40, y + 98 + i * 25));
+  lines.forEach((line, i) => ctx.fillText(line, x + 40, y + 92 + i * 21));
   ctx.textAlign = 'center';
   ctx.fillStyle = '#ffd24d';
   ctx.font = '900 18px Trebuchet MS, sans-serif';
-  ctx.fillText('Press H or click anywhere to close', 640, y + 524);
+  ctx.fillText('Press H or click anywhere to close', 640, y + 534);
 }

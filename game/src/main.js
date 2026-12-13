@@ -2,7 +2,9 @@
 import { MISSIONS, terrainAt } from './terrain-maps.js';
 import { HERO_CLASSES, ENEMY_CLASSES, makeUnit, resetUnitIds } from './unit-classes.js';
 import { reachableTiles, enemiesInRange, alliesInRange, unitAt, manhattan, effectiveRange, tileKey } from './pathfinding.js';
-import { makeRng, forecastAttack, resolveAttack, resolveAreaBlast, resolveHeal } from './combat-preview.js';
+import { makeRng, forecastAttack, forecastHeal, resolveAttack, resolveAreaBlast, resolveHeal } from './combat-preview.js';
+import { computeDangerZone, threatAt } from './danger-zone.js';
+import { recordUndoMove, canUndoMove, applyUndoMove } from './undo-move.js';
 import { beginPlayerPhase, beginEnemyPhase, checkMissionEnd, livingEnemies, livingHeroes, heroesReady } from './turn-order.js';
 import { planEnemyAction } from './enemy-ai.js';
 import { drawBoard } from './render-board.js';
@@ -24,7 +26,9 @@ const ui = {
   fastEnemy: false, muted: false, message: '', messageUntil: 0,
   moveTiles: null, attackTiles: null, abilityTiles: null, strikeTargets: [],
   pathPreview: null, preview: null, selectedUnit: null, inspectedUnit: null,
-  blastCenter: null, blastDamage: 8, blastPreview: null,
+  blastCenter: null, blastDamage: 8, blastPreview: null, healPreview: null,
+  dangerOn: false, dangerTiles: null, dangerThreat: null,
+  undoMove: null, undoAvailable: false,
 };
 
 function createState(missionIndex, carry = null, level = 0) {
@@ -60,6 +64,8 @@ function startMission(missionIndex, carry = null, level = 0) {
   beginPlayerPhase(state);
   ui.mode = 'move';
   ui.inspectId = null;
+  ui.dangerOn = false;
+  ui.undoMove = null;
   selectHero(heroesReady(state)[0]);
   showBanner(`MISSION ${state.mission.id}`, 'rgba(13,42,61,0.92)');
 }
@@ -176,6 +182,7 @@ async function performAttack(attacker, defender, options = {}) {
 
 function finishHeroActivation(hero) {
   hero.hasActed = true;
+  if (ui.undoMove && ui.undoMove.heroId === hero.id) ui.undoMove = null;
   ui.mode = 'move';
   if (checkEnd()) return;
   const next = heroesReady(state)[0];
@@ -195,6 +202,8 @@ function checkEnd() {
 
 async function heroAttack(hero, target, options = {}) {
   if (state.busy) return;
+  // Attacking commits the move: no undo past this point.
+  if (ui.undoMove && ui.undoMove.heroId === hero.id) ui.undoMove = null;
   state.busy = true;
   await performAttack(hero, target, options);
   state.busy = false;
@@ -204,18 +213,52 @@ async function heroAttack(hero, target, options = {}) {
 async function heroMove(hero, entry) {
   if (state.busy) return;
   state.busy = true;
+  // Remember where the hero started: UNDO MOVE (U) restores it, with full
+  // movement, any time before the hero attacks, uses an ability or waits.
+  ui.undoMove = recordUndoMove(hero);
   await animatePath(hero, entry.path);
   hero.hasMoved = true;
   state.log.push(`${hero.name} moves to ${terrainAt(state.mission, hero.x, hero.y).name}.`);
   state.busy = false;
   if (enemiesInRange(state, hero).length === 0 && hero.cooldownLeft > 0)
-    setMessage(`${hero.name}: no target in range — WAIT or END TURN`);
-  else setMessage(`${hero.name}: now strike a red-bracketed pirate`);
+    setMessage(`${hero.name}: no target in range — WAIT, UNDO (U) or END TURN`);
+  else setMessage(`${hero.name}: strike a bracketed pirate, or UNDO MOVE (U)`);
+}
+
+function undoSelectedMove() {
+  const hero = selectedUnit();
+  if (state.busy || state.phase !== 'player' || state.screen !== 'playing') return;
+  if (!canUndoMove(state, ui.undoMove, hero)) {
+    setMessage('Nothing to undo — undo works after moving, before acting');
+    return;
+  }
+  applyUndoMove(state, ui.undoMove, hero);
+  ui.undoMove = null;
+  ui.mode = 'move';
+  ui.cursorTile = { x: hero.x, y: hero.y };
+  state.log.push(`${hero.name} steps back — move undone, full movement restored.`);
+  setMessage(`${hero.name} back at start — move again`);
+  sfx.playSelect();
+}
+
+function toggleDangerZone() {
+  ui.dangerOn = !ui.dangerOn;
+  if (ui.dangerOn) {
+    const tiles = computeDangerZone(state).size;
+    state.log.push(`Danger zone ON — ${tiles} tiles pirates can attack next turn.`);
+    setMessage('Danger zone: hatched tiles are pirate reach (D to hide)');
+  } else {
+    state.log.push('Danger zone OFF.');
+    setMessage('Danger zone hidden');
+  }
+  sfx.playSelect();
 }
 
 async function useAbility(hero, targetTile, targetUnit) {
   if (state.busy || hero.cooldownLeft > 0 || hero.hasActed) return;
   const ability = hero.ability;
+  // Using an ability (including Kip's dash) commits the move: no undo.
+  if (ui.undoMove && ui.undoMove.heroId === hero.id) ui.undoMove = null;
   state.busy = true;
   ui.mode = 'move';
   if (ability.kind === 'shield') {
@@ -321,6 +364,7 @@ async function runEnemyPhase() {
 async function endTurn() {
   if (state.busy || state.phase !== 'player' || state.screen !== 'playing') return;
   ui.mode = 'move';
+  ui.undoMove = null;
   const seizeEnd = checkMissionEnd(state, { endOfPlayerPhase: true });
   if (seizeEnd === 'victory') { checkEnd(); if (state.screen === 'playing') { state.screen = 'victory'; sfx.playVictory(); } return; }
   await runEnemyPhase();
@@ -340,6 +384,13 @@ function refreshDerived() {
   ui.preview = null;
   ui.blastCenter = null;
   ui.blastPreview = null;
+  ui.healPreview = null;
+  // Danger zone is derived from live pirate positions, so it stays true
+  // as heroes move, pirates fall, or the phase changes.
+  ui.dangerTiles = ui.dangerOn ? computeDangerZone(state) : null;
+  ui.dangerThreat = ui.dangerOn ? threatAt(ui.dangerTiles, ui.hoverTile) : null;
+  ui.undoAvailable = state.phase === 'player' && state.screen === 'playing' &&
+    canUndoMove(state, ui.undoMove, selected);
 
   const heroReady = selected && state.phase === 'player' && state.screen === 'playing' && !selected.hasActed;
   if (heroReady && ui.mode === 'move') {
@@ -386,6 +437,15 @@ function refreshDerived() {
     } else if (ability.kind === 'heal') {
       ui.abilityTiles = alliesInRange(state, selected, ability.range)
         .map((u) => ({ x: u.x, y: u.y }));
+      // Support preview: hovering an ally Mira can mend shows the exact
+      // heal, HP afterwards, overheal capped at max, and cooldown after.
+      if (ui.hoverUnit && ui.hoverUnit.side === 'hero' &&
+          manhattan(selected.x, selected.y, ui.hoverUnit.x, ui.hoverUnit.y) <= ability.range) {
+        ui.healPreview = {
+          healer: selected, target: ui.hoverUnit,
+          forecast: forecastHeal(selected, ui.hoverUnit, 13),
+        };
+      }
     } else if (ability.kind === 'longshot') {
       ui.strikeTargets = enemiesInRange(state, selected, selected.x, selected.y, ability.range);
       ui.attackTiles = [];
@@ -413,7 +473,7 @@ function refreshDerived() {
       };
     }
   }
-  ui.inspectedUnit = (ui.preview || ui.blastPreview)
+  ui.inspectedUnit = (ui.preview || ui.blastPreview || ui.healPreview)
     ? selected : (inspected || ui.hoverUnit || selected);
 }
 
@@ -496,7 +556,9 @@ function handleClick(point) {
     return;
   }
 
-  const panelButton = buttonAtPoint(point, ['ability', 'wait', 'endTurn']);
+  const panelButton = buttonAtPoint(point, ['ability', 'wait', 'danger', 'undo', 'endTurn']);
+  if (panelButton === 'danger') { toggleDangerZone(); return; }
+  if (panelButton === 'undo') { undoSelectedMove(); return; }
   if (panelButton === 'ability' && state.phase === 'player') { toggleAbility(); return; }
   if (panelButton === 'wait' && state.phase === 'player') {
     const selected = selectedUnit();
@@ -550,9 +612,11 @@ function handleCommand(command) {
     startMission(state.missionIndex); return;
   }
   if ((state.screen === 'victory' || state.screen === 'defeat') && command === 'confirm') {
-    handleClick({ x: 715, y: 552 }); return;
+    handleClick({ x: 313, y: 570 }); return;
   }
   if (state.screen !== 'playing') return;
+  if (command === 'danger') { toggleDangerZone(); return; }
+  if (command === 'undo') { undoSelectedMove(); return; }
 
   if (command.startsWith('cursor-')) {
     ui.keyboardCursor = true;

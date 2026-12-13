@@ -42,10 +42,30 @@ export function forecastAttack(state, attacker, defender, options = {}) {
       hit: Math.max(30, Math.min(97, counterHit)),
     };
   }
+  const lethal = damage >= defender.hp + defender.shield;
+  // HP the defender is left on if the hit lands (shield absorbs first),
+  // and whether the counterattack — which only fires if the defender
+  // survives — would kill the attacker outright.
+  const defenderHpAfter = Math.max(0, defender.hp - Math.max(0, damage - defender.shield));
+  const counterCanKill = Boolean(
+    counter && !lethal && counter.damage >= attacker.hp + attacker.shield);
   return {
     hit, damage, critChance, critDamage, reasons, counter,
     defenderTerrain: defenderTerrain.name,
-    lethal: damage >= defender.hp + defender.shield,
+    lethal, defenderHpAfter, counterCanKill,
+  };
+}
+
+// Mend forecast: the same cap resolveHeal applies, shown before committing —
+// how much actually lands, HP afterwards, overheal wasted at the cap, and
+// the cooldown the ability will be on after casting.
+export function forecastHeal(healer, target, amount = 13) {
+  const healed = Math.min(amount, target.maxHp - target.hp);
+  return {
+    amount: healed,
+    overheal: amount - healed,
+    hpAfter: target.hp + healed,
+    cooldownAfter: healer.ability.cooldown,
   };
 }
 

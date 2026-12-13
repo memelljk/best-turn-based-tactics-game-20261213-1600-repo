@@ -26,6 +26,8 @@ function setup(api, missionIndex, turn, logLines) {
   api.ui.message = '';
   api.ui.previewTargetId = null;
   api.ui.inspectId = null;
+  api.ui.dangerOn = false;
+  api.ui.undoMove = null;
   return state;
 }
 
@@ -88,9 +90,12 @@ function stageEnemyTurn(api) {
   const state = setup(api, 2, 5, [
     'Orin’s Starfall blasts deckhand, brute for 8.',
     'Captain Vex uses Gale Cut — Bram takes 17, shield absorbs 7.',
-    'Harbour Brute slams Bram for 12 and knocks him back a tile.',
     'Mist Pistoleer misses Sela (rolled 88 vs 72% — high ground cover).',
+    'Danger zone (D): red hatching = pirate reach next turn.',
   ]);
+  // Danger zone on for this shot: hatched pirate reach under the action,
+  // DANGER button lit, hover-tile threat count in the panel.
+  api.ui.dangerOn = true;
   state.phase = 'enemy';
   place(hero(state, 'Bram'), 5, 3, 13, { shield: 0 });
   place(hero(state, 'Sela'), 4, 2, 15);
