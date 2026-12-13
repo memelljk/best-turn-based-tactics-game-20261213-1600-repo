@@ -14,8 +14,10 @@ exactly why cover changes the odds — before you commit.
 ## How to play
 
 - **Mouse:** click a hero — blue tiles are movement (terrain costs apply), red
-  tiles are strike range. Click a blue tile to move, click a red-bracketed
-  pirate to attack. Hover a pirate for the damage preview.
+  tiles are strike range, purple tiles do both. Green rings are heroes, red
+  rings are pirates. Click a blue or purple tile to move, click a
+  red-bracketed pirate to attack. Hover a pirate for the damage preview on
+  the board and in the panel; hover one out of range for its threat readout.
 - **Abilities:** the ★ button (or `Q`), then click a highlighted target.
   Bram's Shieldwall shields allies, Sela's Longshot snipes at range 5, Mira
   mends 13 HP, Kip dashes 4 extra tiles, Orin blasts a 3×3 Starfall.

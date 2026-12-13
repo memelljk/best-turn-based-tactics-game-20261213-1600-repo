@@ -34,12 +34,15 @@ function drawTerrainTile(ctx, state, x, y, time) {
   const px = BOARD_X + x * TILE, py = BOARD_Y + y * TILE;
   const kind = terrainCharAt(state.mission, x, y);
   const checker = (x + y) % 2 === 0;
+  // Each terrain owns a hue family so it reads at a glance, even shrunk:
+  // meadow = light yellow-green, pinewood = deep forest green, swamp = muddy
+  // blue-teal, high rock = warm tan, bastion = grey stone, sea = deep blue.
   const bases = {
-    '.': checker ? '#7fae56' : '#74a24e',
-    F: checker ? '#4e7d46' : '#477240',
-    H: checker ? '#b39b63' : '#a8905a',
-    S: checker ? '#5e8f7b' : '#54826e',
-    B: '#9a8f7a',
+    '.': checker ? '#96c45f' : '#8ab856',
+    F: checker ? '#2e5c39' : '#274f31',
+    H: checker ? '#c8a869' : '#bb9c5c',
+    S: checker ? '#4e7268' : '#45665e',
+    B: checker ? '#8d9299' : '#7e858d',
     W: checker ? '#1d5f7a' : '#1a5670',
     R: '#6d7a80',
   };
@@ -56,85 +59,161 @@ function drawTerrainTile(ctx, state, x, y, time) {
       ctx.stroke();
     }
   } else if (kind === 'F') {
-    for (let i = 0; i < 3; i++) {
-      const tx = px + 14 + tileHash(x, y, i) * 46;
-      const ty = py + 40 + tileHash(y, x, i) * 22;
-      ctx.fillStyle = '#5a4028';
-      ctx.fillRect(tx - 2, ty, 4, 9);
-      ctx.fillStyle = i ? '#2e5d33' : '#356b3a';
+    // Dense dark pines: five layered trees, near-black green against the meadow.
+    for (let i = 0; i < 5; i++) {
+      const tx = px + 11 + tileHash(x, y, i) * 52;
+      const ty = py + 38 + tileHash(y, x, i) * 26;
+      const tall = 34 + tileHash(x, y, 20 + i) * 14;
+      ctx.fillStyle = '#4a3220';
+      ctx.fillRect(tx - 2.5, ty, 5, 10);
+      ctx.fillStyle = i % 2 ? '#173d24' : '#1e4d2c';
       ctx.beginPath();
-      ctx.moveTo(tx, ty - 30);
-      ctx.lineTo(tx - 13, ty + 2);
-      ctx.lineTo(tx + 13, ty + 2);
+      ctx.moveTo(tx, ty - tall);
+      ctx.lineTo(tx - 15, ty + 3);
+      ctx.lineTo(tx + 15, ty + 3);
       ctx.closePath();
       ctx.fill();
       ctx.beginPath();
-      ctx.moveTo(tx, ty - 40);
-      ctx.lineTo(tx - 9, ty - 16);
-      ctx.lineTo(tx + 9, ty - 16);
+      ctx.moveTo(tx, ty - tall - 12);
+      ctx.lineTo(tx - 10, ty - tall * 0.45);
+      ctx.lineTo(tx + 10, ty - tall * 0.45);
       ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = 'rgba(150,220,150,0.5)';
+      ctx.beginPath();
+      ctx.arc(tx, ty - tall - 12, 2.4, 0, Math.PI * 2);
       ctx.fill();
     }
   } else if (kind === 'H') {
-    ctx.fillStyle = '#8a744a';
+    // Warm crag with a bright sunlit peak — the +range tile you spot instantly.
+    ctx.fillStyle = '#8a6c3c';
     ctx.beginPath();
-    ctx.moveTo(px + 8, py + 62);
-    ctx.lineTo(px + 37, py + 14);
-    ctx.lineTo(px + 66, py + 62);
+    ctx.moveTo(px + 5, py + 66);
+    ctx.lineTo(px + 37, py + 8);
+    ctx.lineTo(px + 69, py + 66);
     ctx.closePath();
     ctx.fill();
-    ctx.fillStyle = '#cbb27c';
+    ctx.fillStyle = '#a8844e';
     ctx.beginPath();
-    ctx.moveTo(px + 37, py + 14);
-    ctx.lineTo(px + 48, py + 34);
-    ctx.lineTo(px + 37, py + 40);
-    ctx.lineTo(px + 27, py + 33);
+    ctx.moveTo(px + 37, py + 8);
+    ctx.lineTo(px + 69, py + 66);
+    ctx.lineTo(px + 37, py + 66);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = '#f4e3b2';
+    ctx.beginPath();
+    ctx.moveTo(px + 37, py + 8);
+    ctx.lineTo(px + 50, py + 32);
+    ctx.lineTo(px + 41, py + 38);
+    ctx.lineTo(px + 34, py + 30);
+    ctx.lineTo(px + 25, py + 34);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = '#fff8e2';
+    ctx.beginPath();
+    ctx.moveTo(px + 37, py + 8);
+    ctx.lineTo(px + 44, py + 22);
+    ctx.lineTo(px + 37, py + 26);
+    ctx.lineTo(px + 31, py + 21);
     ctx.closePath();
     ctx.fill();
     ctx.fillStyle = '#5e4c2c';
-    ctx.font = 'bold 15px Trebuchet MS, sans-serif';
+    ctx.font = '900 16px Trebuchet MS, sans-serif';
     ctx.textAlign = 'center';
-    ctx.fillText('▲', px + 37, py + 70);
+    ctx.fillText('▲', px + 37, py + 72);
   } else if (kind === 'S') {
-    ctx.fillStyle = 'rgba(46,110,120,0.65)';
+    // Glossy standing pools, lily pads and tall cattail reeds on muddy teal.
+    ctx.fillStyle = 'rgba(64,52,34,0.45)';
     for (let i = 0; i < 3; i++) {
       ctx.beginPath();
-      ctx.ellipse(px + 16 + tileHash(x, y, i) * 42, py + 16 + tileHash(y, x, i) * 42,
-        13, 6, 0.4, 0, Math.PI * 2);
+      ctx.ellipse(px + 15 + tileHash(x, y, 30 + i) * 44, py + 18 + tileHash(y, x, 30 + i) * 40,
+        16, 8, 0.3, 0, Math.PI * 2);
       ctx.fill();
     }
-    ctx.strokeStyle = '#3d6b4a';
-    ctx.lineWidth = 2;
-    for (let i = 0; i < 4; i++) {
-      const rx = px + 10 + tileHash(x, y, 9 + i) * 54;
+    for (let i = 0; i < 3; i++) {
+      const cxp = px + 16 + tileHash(x, y, i) * 42;
+      const cyp = py + 16 + tileHash(y, x, i) * 42;
+      ctx.fillStyle = 'rgba(46,143,163,0.88)';
       ctx.beginPath();
-      ctx.moveTo(rx, py + 66);
-      ctx.lineTo(rx + 3, py + 46);
+      ctx.ellipse(cxp, cyp, 13, 6.5, 0.35, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = 'rgba(210,245,250,0.7)';
+      ctx.beginPath();
+      ctx.ellipse(cxp - 4, cyp - 2, 5, 1.9, 0.35, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#3f9e57';
+      ctx.beginPath();
+      ctx.arc(cxp + 7, cyp + 2, 4.5, 0.4, Math.PI * 1.85);
+      ctx.lineTo(cxp + 7, cyp + 2);
+      ctx.closePath();
+      ctx.fill();
+    }
+    ctx.lineCap = 'round';
+    for (let i = 0; i < 6; i++) {
+      const rx = px + 8 + tileHash(x, y, 9 + i) * 58;
+      const top = py + 30 + tileHash(y, x, 9 + i) * 14;
+      ctx.strokeStyle = '#7fae4e';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(rx, py + 70);
+      ctx.quadraticCurveTo(rx + 2, (top + py + 70) / 2, rx + 5, top);
       ctx.stroke();
+      if (i % 2 === 0) {
+        ctx.fillStyle = '#6e4a26';
+        roundRect(ctx, rx + 3, top - 11, 5, 13, 2.5);
+        ctx.fill();
+      }
     }
   } else if (kind === 'B') {
-    ctx.fillStyle = '#7d7260';
-    roundRect(ctx, px + 6, py + 34, TILE - 12, 34, 4);
-    ctx.fill();
-    ctx.strokeStyle = '#5e5546';
+    // Grey stone bastion: brick courses across the whole tile, battlements,
+    // and one big burning lantern you can see from across the board.
+    ctx.strokeStyle = 'rgba(52,58,64,0.75)';
     ctx.lineWidth = 2;
-    ctx.strokeRect(px + 6, py + 34, TILE - 12, 34);
-    ctx.beginPath();
-    ctx.moveTo(px + 6, py + 51); ctx.lineTo(px + TILE - 6, py + 51);
-    ctx.moveTo(px + 28, py + 34); ctx.lineTo(px + 28, py + 68);
-    ctx.moveTo(px + 50, py + 34); ctx.lineTo(px + 50, py + 68);
-    ctx.stroke();
-    const glow = ctx.createRadialGradient(px + 37, py + 22, 2, px + 37, py + 22, 30);
-    glow.addColorStop(0, 'rgba(255,214,120,0.95)');
-    glow.addColorStop(1, 'rgba(255,214,120,0)');
+    for (let row = 0; row < 4; row++) {
+      const by = py + 18 + row * 15;
+      ctx.beginPath();
+      ctx.moveTo(px + 2, by); ctx.lineTo(px + TILE - 2, by);
+      ctx.stroke();
+      for (let col = 0; col < 3; col++) {
+        const bx = px + 14 + col * 24 + (row % 2) * 12;
+        ctx.beginPath();
+        ctx.moveTo(bx, by); ctx.lineTo(bx, by + 15);
+        ctx.stroke();
+      }
+    }
+    ctx.fillStyle = '#6b727a';
+    for (let i = 0; i < 4; i++) ctx.fillRect(px + 4 + i * 18, py + 2, 11, 12);
+    ctx.fillStyle = '#565e66';
+    ctx.fillRect(px + 2, py + 12, TILE - 4, 6);
+    const glow = ctx.createRadialGradient(px + 37, py + 40, 3, px + 37, py + 40, 42);
+    glow.addColorStop(0, 'rgba(255,205,90,0.95)');
+    glow.addColorStop(0.55, 'rgba(255,170,60,0.45)');
+    glow.addColorStop(1, 'rgba(255,170,60,0)');
     ctx.fillStyle = glow;
-    ctx.fillRect(px + 4, py - 6, TILE - 8, 62);
-    ctx.fillStyle = '#3a3428';
-    ctx.fillRect(px + 33, py + 8, 8, 26);
-    ctx.fillStyle = '#ffd678';
-    roundRect(ctx, px + 29, py + 12, 16, 18, 3);
+    ctx.fillRect(px - 6, py - 2, TILE + 12, TILE + 6);
+    ctx.fillStyle = '#33302a';
+    ctx.fillRect(px + 34, py + 52, 6, 18);
+    ctx.fillRect(px + 26, py + 68, 22, 4);
+    ctx.beginPath();
+    ctx.moveTo(px + 22, py + 26);
+    ctx.lineTo(px + 37, py + 15);
+    ctx.lineTo(px + 52, py + 26);
+    ctx.closePath();
     ctx.fill();
-    ctx.strokeStyle = '#3a3428';
+    ctx.fillStyle = '#ffd24d';
+    roundRect(ctx, px + 25, py + 26, 24, 27, 4);
+    ctx.fill();
+    ctx.strokeStyle = '#33302a';
+    ctx.lineWidth = 3;
+    ctx.stroke();
+    ctx.fillStyle = '#fff3c4';
+    ctx.beginPath();
+    ctx.ellipse(px + 37, py + 40, 6, 9, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(51,48,42,0.8)';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(px + 37, py + 26); ctx.lineTo(px + 37, py + 53);
     ctx.stroke();
   } else if (kind === 'R') {
     ctx.fillStyle = '#57636a';
@@ -155,9 +234,17 @@ function drawTerrainTile(ctx, state, x, y, time) {
     ctx.closePath();
     ctx.fill();
   } else {
-    ctx.fillStyle = 'rgba(255,255,230,0.35)';
+    // Open meadow: pale grass flecks and a flower or two, nothing to hide behind.
+    ctx.fillStyle = 'rgba(240,255,205,0.38)';
     for (let i = 0; i < 4; i++) {
-      ctx.fillRect(px + 8 + tileHash(x, y, i) * 56, py + 8 + tileHash(y, x, i) * 56, 3, 3);
+      ctx.fillRect(px + 8 + tileHash(x, y, i) * 56, py + 8 + tileHash(y, x, i) * 56, 4, 3);
+    }
+    if (tileHash(x, y, 40) > 0.45) {
+      ctx.fillStyle = 'rgba(255,240,150,0.85)';
+      ctx.beginPath();
+      ctx.arc(px + 12 + tileHash(x, y, 41) * 50, py + 12 + tileHash(y, x, 41) * 50,
+        2.4, 0, Math.PI * 2);
+      ctx.fill();
     }
   }
 
@@ -168,43 +255,73 @@ function drawTerrainTile(ctx, state, x, y, time) {
 
 function drawOverlays(ctx, state, ui, time) {
   const pulse = 0.5 + 0.5 * Math.sin(time / 260);
-  // Movement tiles first, translucent blue so terrain and units stay readable underneath.
+  // Range overlays with real fill, legible on the shrunk cover:
+  // blue = can move there, red = can strike there, purple = both.
+  const moveKeys = new Set();
+  if (ui.moveTiles) {
+    for (const entry of ui.moveTiles.values())
+      if (entry.cost > 0) moveKeys.add(tileKey(entry.x, entry.y));
+  }
+  const strikeKeys = new Set((ui.attackTiles || []).map((t) => tileKey(t.x, t.y)));
   if (ui.moveTiles) {
     for (const entry of ui.moveTiles.values()) {
-      if (entry.cost === 0) continue;
+      if (entry.cost === 0 || strikeKeys.has(tileKey(entry.x, entry.y))) continue;
       const px = BOARD_X + entry.x * TILE, py = BOARD_Y + entry.y * TILE;
-      ctx.fillStyle = `rgba(50,140,255,${0.20 + pulse * 0.07})`;
-      roundRect(ctx, px + 4, py + 4, TILE - 8, TILE - 8, 8);
+      ctx.fillStyle = `rgba(25,110,255,${0.48 + pulse * 0.08})`;
+      roundRect(ctx, px + 3, py + 3, TILE - 6, TILE - 6, 9);
       ctx.fill();
-      ctx.strokeStyle = 'rgba(140,200,255,0.85)';
-      ctx.lineWidth = 2;
+      ctx.strokeStyle = '#8fd0ff';
+      ctx.lineWidth = 3;
       ctx.stroke();
       ctx.fillStyle = 'rgba(255,255,255,0.95)';
       ctx.beginPath();
-      ctx.arc(px + TILE / 2, py + TILE / 2, 4, 0, Math.PI * 2);
+      ctx.arc(px + TILE / 2, py + TILE / 2, 4.5, 0, Math.PI * 2);
       ctx.fill();
     }
   }
-  // Strike-range diamond on top: red wash plus a firm red border, readable over the blue.
   if (ui.attackTiles) {
     for (const t of ui.attackTiles) {
       const px = BOARD_X + t.x * TILE, py = BOARD_Y + t.y * TILE;
-      ctx.fillStyle = 'rgba(230,60,50,0.15)';
-      ctx.fillRect(px + 2, py + 2, TILE - 4, TILE - 4);
-      ctx.strokeStyle = 'rgba(255,70,58,0.9)';
-      ctx.lineWidth = 2.5;
-      ctx.strokeRect(px + 3, py + 3, TILE - 6, TILE - 6);
+      const both = moveKeys.has(tileKey(t.x, t.y));
+      ctx.fillStyle = both
+        ? `rgba(145,32,240,${0.58 + pulse * 0.08})`
+        : `rgba(235,42,32,${0.48 + pulse * 0.08})`;
+      roundRect(ctx, px + 3, py + 3, TILE - 6, TILE - 6, 9);
+      ctx.fill();
+      ctx.strokeStyle = both ? '#e0aaff' : '#ff3527';
+      ctx.lineWidth = 3.5;
+      ctx.stroke();
+      if (both) {
+        ctx.fillStyle = 'rgba(255,255,255,0.95)';
+        ctx.beginPath();
+        ctx.arc(px + TILE / 2, py + TILE / 2, 4.5, 0, Math.PI * 2);
+        ctx.fill();
+      }
     }
   }
-  if (ui.abilityTiles) {
+  // Ability patch (Starfall 3x3): dense orange fill, heavy border, one frame
+  // around the whole patch so its shape reads as a single blast.
+  if (ui.abilityTiles && ui.abilityTiles.length) {
     for (const t of ui.abilityTiles) {
       const px = BOARD_X + t.x * TILE, py = BOARD_Y + t.y * TILE;
-      ctx.fillStyle = `rgba(255,150,40,${0.28 + pulse * 0.14})`;
+      ctx.fillStyle = `rgba(255,105,0,${0.50 + pulse * 0.12})`;
       ctx.fillRect(px + 2, py + 2, TILE - 4, TILE - 4);
-      ctx.strokeStyle = '#ffb347';
-      ctx.lineWidth = 2.5;
+      ctx.strokeStyle = 'rgba(255,170,60,0.9)';
+      ctx.lineWidth = 2;
       ctx.strokeRect(px + 3, py + 3, TILE - 6, TILE - 6);
     }
+    const xs = ui.abilityTiles.map((t) => t.x), ys = ui.abilityTiles.map((t) => t.y);
+    const bx = BOARD_X + Math.min(...xs) * TILE, by = BOARD_Y + Math.min(...ys) * TILE;
+    const bw = (Math.max(...xs) - Math.min(...xs) + 1) * TILE;
+    const bh = (Math.max(...ys) - Math.min(...ys) + 1) * TILE;
+    ctx.strokeStyle = '#ff7a00';
+    ctx.lineWidth = 6;
+    roundRect(ctx, bx + 3, by + 3, bw - 6, bh - 6, 12);
+    ctx.stroke();
+    ctx.strokeStyle = 'rgba(255,255,255,0.85)';
+    ctx.lineWidth = 2;
+    roundRect(ctx, bx + 8, by + 8, bw - 16, bh - 16, 9);
+    ctx.stroke();
   }
   if (ui.pathPreview && ui.pathPreview.length > 1) {
     ctx.strokeStyle = 'rgba(255,255,255,0.95)';
@@ -219,22 +336,35 @@ function drawOverlays(ctx, state, ui, time) {
     ctx.stroke();
     ctx.setLineDash([]);
   }
-  // Red corner brackets on every enemy the selected hero can strike right now.
+  // Big red corner brackets + crosshair ticks on every enemy in strike range.
   for (const enemy of ui.strikeTargets || []) {
     const px = BOARD_X + enemy.x * TILE, py = BOARD_Y + enemy.y * TILE;
-    ctx.strokeStyle = '#ff4b3e';
-    ctx.lineWidth = 4;
-    const c = 15, inset = 3;
-    for (const [cx, cy, sx, sy] of [
-      [px + inset, py + inset, 1, 1], [px + TILE - inset, py + inset, -1, 1],
-      [px + inset, py + TILE - inset, 1, -1], [px + TILE - inset, py + TILE - inset, -1, -1],
-    ]) {
-      ctx.beginPath();
-      ctx.moveTo(cx + sx * c, cy);
-      ctx.lineTo(cx, cy);
-      ctx.lineTo(cx, cy + sy * c);
-      ctx.stroke();
+    const c = 24, inset = 2;
+    for (const [stroke, width] of [['rgba(20,8,8,0.85)', 9], ['#ff2d20', 6]]) {
+      ctx.strokeStyle = stroke;
+      ctx.lineWidth = width;
+      ctx.lineCap = 'round';
+      for (const [cx, cy, sx, sy] of [
+        [px + inset, py + inset, 1, 1], [px + TILE - inset, py + inset, -1, 1],
+        [px + inset, py + TILE - inset, 1, -1], [px + TILE - inset, py + TILE - inset, -1, -1],
+      ]) {
+        ctx.beginPath();
+        ctx.moveTo(cx + sx * c, cy);
+        ctx.lineTo(cx, cy);
+        ctx.lineTo(cx, cy + sy * c);
+        ctx.stroke();
+      }
     }
+    // Crosshair diamond above the target's head.
+    const hx = px + TILE / 2, hy = py - 13;
+    ctx.fillStyle = '#ff2d20';
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(hx, hy - 9); ctx.lineTo(hx + 8, hy); ctx.lineTo(hx, hy + 9); ctx.lineTo(hx - 8, hy);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
   }
   if (ui.hoverTile) {
     const px = BOARD_X + ui.hoverTile.x * TILE, py = BOARD_Y + ui.hoverTile.y * TILE;
@@ -261,155 +391,212 @@ export function drawUnitFigure(ctx, unit, px, py, scale = 1, time = 0) {
   ctx.scale(s, s);
   if (unit.flash > 0) ctx.globalAlpha = 0.55 + 0.45 * Math.abs(Math.sin(unit.flash * 18));
 
-  ctx.fillStyle = 'rgba(0,0,0,0.30)';
+  ctx.fillStyle = 'rgba(0,0,0,0.35)';
   ctx.beginPath();
-  ctx.ellipse(0, 24, 19, 6, 0, 0, Math.PI * 2);
+  ctx.ellipse(0, 24, 20, 6.5, 0, 0, Math.PI * 2);
   ctx.fill();
 
-  // Cloak / body
+  // Cloak / body with a dark outline so the silhouette pops off any terrain.
   ctx.fillStyle = unit.color;
   ctx.beginPath();
-  ctx.moveTo(-13, 24);
-  ctx.lineTo(-9, -8);
-  ctx.quadraticCurveTo(0, -14, 9, -8);
-  ctx.lineTo(13, 24);
+  ctx.moveTo(-14, 24);
+  ctx.lineTo(-10, -8);
+  ctx.quadraticCurveTo(0, -15, 10, -8);
+  ctx.lineTo(14, 24);
   ctx.closePath();
   ctx.fill();
+  ctx.strokeStyle = 'rgba(18,24,30,0.75)';
+  ctx.lineWidth = 2.2;
+  ctx.stroke();
   ctx.fillStyle = unit.dark;
   ctx.beginPath();
-  ctx.moveTo(-13, 24);
-  ctx.lineTo(-9, -8);
-  ctx.lineTo(-2, -10);
+  ctx.moveTo(-14, 24);
+  ctx.lineTo(-10, -8);
+  ctx.lineTo(-2, -11);
   ctx.lineTo(-3, 24);
   ctx.closePath();
   ctx.fill();
   // Belt
   ctx.fillStyle = '#3a2c1c';
-  ctx.fillRect(-10, 10, 20, 4);
+  ctx.fillRect(-11, 10, 22, 4.5);
   ctx.fillStyle = '#ffd678';
-  ctx.fillRect(-3, 10, 6, 4);
+  ctx.fillRect(-3.5, 10, 7, 4.5);
 
   // Head
   ctx.fillStyle = unit.side === 'hero' ? '#f2c79b' : '#c9b8a6';
   ctx.beginPath();
-  ctx.arc(0, -17, 9, 0, Math.PI * 2);
+  ctx.arc(0, -17, 9.5, 0, Math.PI * 2);
   ctx.fill();
+  ctx.strokeStyle = 'rgba(18,24,30,0.55)';
+  ctx.lineWidth = 1.6;
+  ctx.stroke();
   ctx.fillStyle = '#26303a';
-  ctx.fillRect(-5, -19, 3, 3);
-  ctx.fillRect(3, -19, 3, 3);
+  ctx.fillRect(-5.5, -19, 3.4, 3.4);
+  ctx.fillRect(2.5, -19, 3.4, 3.4);
 
   ctx.strokeStyle = '#e8e2d4';
   ctx.fillStyle = unit.dark;
   ctx.lineWidth = 3;
   ctx.lineCap = 'round';
   switch (unit.icon) {
-    case 'shield': // Bram: helm plume + tower shield + lantern
-      ctx.fillStyle = '#c8ccd2';
-      ctx.beginPath(); ctx.arc(0, -20, 10, Math.PI, 0); ctx.fill();
+    case 'shield': // Bram: plumed helm + huge tower shield with a lit lantern
+      ctx.fillStyle = '#d6dbe0';
+      ctx.beginPath(); ctx.arc(0, -20, 11, Math.PI, 0); ctx.fill();
+      ctx.strokeStyle = 'rgba(18,24,30,0.6)'; ctx.lineWidth = 1.8; ctx.stroke();
       ctx.fillStyle = '#e4572e';
-      ctx.fillRect(-2, -36, 4, 9);
+      ctx.beginPath();
+      ctx.moveTo(-3, -28); ctx.quadraticCurveTo(0, -44, 5, -30);
+      ctx.quadraticCurveTo(1, -34, -3, -28); ctx.fill();
       ctx.fillStyle = '#8a5416';
-      roundRect(ctx, 8, -8, 16, 30, 5); ctx.fill();
-      ctx.strokeStyle = '#ffd678'; ctx.lineWidth = 2.5; ctx.stroke();
-      ctx.fillStyle = '#ffd678';
-      ctx.beginPath(); ctx.arc(16, 4, 5, 0, Math.PI * 2); ctx.fill();
+      roundRect(ctx, 7, -12, 21, 37, 6); ctx.fill();
+      ctx.strokeStyle = '#ffd678'; ctx.lineWidth = 3.5; ctx.stroke();
+      ctx.fillStyle = '#ffd24d';
+      roundRect(ctx, 12, -4, 11, 15, 3); ctx.fill();
+      ctx.strokeStyle = '#5e3a10'; ctx.lineWidth = 2; ctx.stroke();
+      ctx.fillStyle = '#fff3c4';
+      ctx.beginPath(); ctx.ellipse(17.5, 3.5, 3, 5, 0, 0, Math.PI * 2); ctx.fill();
       break;
-    case 'bow': // Sela: hood + tall bow
+    case 'bow': // Sela: hood + bow taller than she is, arrow nocked
       ctx.fillStyle = unit.dark;
       ctx.beginPath();
-      ctx.moveTo(-11, -12); ctx.quadraticCurveTo(0, -34, 11, -12);
-      ctx.quadraticCurveTo(0, -20, -11, -12); ctx.fill();
-      ctx.strokeStyle = '#7a5230'; ctx.lineWidth = 3.5;
-      ctx.beginPath(); ctx.arc(14, 0, 19, -1.25, 1.25); ctx.stroke();
-      ctx.strokeStyle = '#f4f0e2'; ctx.lineWidth = 1.5;
+      ctx.moveTo(-12, -11); ctx.quadraticCurveTo(0, -37, 12, -11);
+      ctx.quadraticCurveTo(0, -21, -12, -11); ctx.fill();
+      ctx.strokeStyle = '#6e4525'; ctx.lineWidth = 5;
+      ctx.beginPath(); ctx.arc(13, -2, 25, -1.3, 1.3); ctx.stroke();
+      ctx.strokeStyle = '#f4f0e2'; ctx.lineWidth = 2;
       ctx.beginPath();
-      ctx.moveTo(14 + 19 * Math.cos(-1.25), 19 * Math.sin(-1.25));
-      ctx.lineTo(14 + 19 * Math.cos(1.25), 19 * Math.sin(1.25));
+      ctx.moveTo(13 + 25 * Math.cos(-1.3), -2 + 25 * Math.sin(-1.3));
+      ctx.lineTo(13 + 25 * Math.cos(1.3), -2 + 25 * Math.sin(1.3));
       ctx.stroke();
+      ctx.strokeStyle = '#e8dcc0'; ctx.lineWidth = 2.6;
+      ctx.beginPath(); ctx.moveTo(2, -2); ctx.lineTo(34, -2); ctx.stroke();
+      ctx.fillStyle = '#dfe6ea';
+      ctx.beginPath();
+      ctx.moveTo(34, -2); ctx.lineTo(27, -6); ctx.lineTo(27, 2); ctx.closePath(); ctx.fill();
       break;
-    case 'cross': // Mira: white coif + mending staff
+    case 'cross': // Mira: white coif + tall mending staff, glowing cross
       ctx.fillStyle = '#f4f6f8';
-      ctx.beginPath(); ctx.arc(0, -20, 10.5, Math.PI * 0.95, Math.PI * 2.05); ctx.fill();
-      ctx.strokeStyle = '#7a5230'; ctx.lineWidth = 3.5;
-      ctx.beginPath(); ctx.moveTo(15, 22); ctx.lineTo(15, -24); ctx.stroke();
-      ctx.strokeStyle = '#2ec4a6'; ctx.lineWidth = 4.5;
+      ctx.beginPath(); ctx.arc(0, -20, 11.5, Math.PI * 0.92, Math.PI * 2.08); ctx.fill();
+      ctx.strokeStyle = 'rgba(18,24,30,0.45)'; ctx.lineWidth = 1.6; ctx.stroke();
+      ctx.strokeStyle = '#6e4525'; ctx.lineWidth = 4.5;
+      ctx.beginPath(); ctx.moveTo(16, 24); ctx.lineTo(16, -26); ctx.stroke();
+      ctx.strokeStyle = 'rgba(46,196,166,0.45)'; ctx.lineWidth = 10;
       ctx.beginPath();
-      ctx.moveTo(15, -32); ctx.lineTo(15, -18);
-      ctx.moveTo(8, -25); ctx.lineTo(22, -25);
+      ctx.moveTo(16, -38); ctx.lineTo(16, -19);
+      ctx.moveTo(6.5, -28.5); ctx.lineTo(25.5, -28.5);
+      ctx.stroke();
+      ctx.strokeStyle = '#2ec4a6'; ctx.lineWidth = 5.5;
+      ctx.beginPath();
+      ctx.moveTo(16, -38); ctx.lineTo(16, -19);
+      ctx.moveTo(6.5, -28.5); ctx.lineTo(25.5, -28.5);
       ctx.stroke();
       break;
-    case 'dagger': // Kip: hood + twin daggers + scarf
+    case 'dagger': // Kip: hood + twin long daggers + orange scarf
       ctx.fillStyle = unit.dark;
       ctx.beginPath();
-      ctx.moveTo(-11, -10); ctx.quadraticCurveTo(-2, -34, 12, -22);
-      ctx.quadraticCurveTo(6, -14, 11, -8); ctx.quadraticCurveTo(0, -16, -11, -10); ctx.fill();
+      ctx.moveTo(-12, -9); ctx.quadraticCurveTo(-2, -38, 13, -24);
+      ctx.quadraticCurveTo(6, -14, 12, -7); ctx.quadraticCurveTo(0, -17, -12, -9); ctx.fill();
       ctx.fillStyle = '#e4572e';
-      ctx.fillRect(-9, -9, 18, 5);
-      ctx.strokeStyle = '#dfe6ea'; ctx.lineWidth = 3;
-      ctx.beginPath(); ctx.moveTo(-13, 8); ctx.lineTo(-22, -4); ctx.stroke();
-      ctx.beginPath(); ctx.moveTo(13, 8); ctx.lineTo(22, -4); ctx.stroke();
+      ctx.fillRect(-10, -9, 20, 6);
+      ctx.beginPath();
+      ctx.moveTo(8, -3); ctx.lineTo(16, 8); ctx.lineTo(10, 10); ctx.lineTo(4, 0);
+      ctx.closePath(); ctx.fill();
+      ctx.strokeStyle = '#eef3f6'; ctx.lineWidth = 4;
+      ctx.beginPath(); ctx.moveTo(-13, 10); ctx.lineTo(-26, -6); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(13, 10); ctx.lineTo(26, -6); ctx.stroke();
       break;
-    case 'star': // Orin: pointed hat + star orb
+    case 'star': // Orin: tall pointed mage hat + glowing star orb
       ctx.fillStyle = unit.dark;
       ctx.beginPath();
-      ctx.moveTo(-13, -20); ctx.lineTo(3, -44); ctx.lineTo(13, -20); ctx.closePath(); ctx.fill();
-      ctx.fillRect(-15, -22, 30, 4);
+      ctx.moveTo(-14, -20); ctx.quadraticCurveTo(-2, -40, 6, -52);
+      ctx.quadraticCurveTo(10, -36, 14, -20); ctx.closePath(); ctx.fill();
+      ctx.fillRect(-17, -23, 34, 5);
       ctx.fillStyle = '#ffe14d';
-      ctx.beginPath(); ctx.arc(3, -44, 4, 0, Math.PI * 2); ctx.fill();
-      ctx.strokeStyle = '#5e3a96'; ctx.lineWidth = 3.5;
-      ctx.beginPath(); ctx.moveTo(15, 22); ctx.lineTo(15, -16); ctx.stroke();
+      ctx.beginPath(); ctx.arc(6, -52, 5, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = '#5e3a96'; ctx.lineWidth = 4.5;
+      ctx.beginPath(); ctx.moveTo(16, 24); ctx.lineTo(16, -18); ctx.stroke();
+      ctx.fillStyle = 'rgba(201,166,255,0.4)';
+      ctx.beginPath(); ctx.arc(16, -26, 13, 0, Math.PI * 2); ctx.fill();
       ctx.fillStyle = '#c9a6ff';
-      ctx.beginPath(); ctx.arc(15, -22, 7, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(16, -26, 8.5, 0, Math.PI * 2); ctx.fill();
       ctx.fillStyle = '#ffffff';
-      ctx.beginPath(); ctx.arc(13, -24, 2.4, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(13, -29, 3, 0, Math.PI * 2); ctx.fill();
       break;
-    case 'cutlass': // deckhand: bandana + curved cutlass
-      ctx.fillStyle = '#37474f';
-      ctx.beginPath(); ctx.arc(0, -20, 10, Math.PI, 0); ctx.fill();
-      ctx.fillRect(-10, -21, 20, 4);
-      ctx.strokeStyle = '#dfe6ea'; ctx.lineWidth = 4;
-      ctx.beginPath(); ctx.arc(12, 2, 17, -1.5, 0.5); ctx.stroke();
+    case 'cutlass': // deckhand: red bandana + big curved cutlass
+      ctx.fillStyle = '#b03030';
+      ctx.beginPath(); ctx.arc(0, -20, 11, Math.PI, 0); ctx.fill();
+      ctx.fillRect(-11, -22, 22, 5);
+      ctx.beginPath();
+      ctx.moveTo(-10, -18); ctx.lineTo(-17, -6); ctx.lineTo(-11, -5); ctx.lineTo(-7, -15);
+      ctx.closePath(); ctx.fill();
+      ctx.strokeStyle = '#eef3f6'; ctx.lineWidth = 5.5;
+      ctx.beginPath(); ctx.arc(11, 0, 22, -1.55, 0.55); ctx.stroke();
+      ctx.strokeStyle = '#8a6a3a'; ctx.lineWidth = 4;
+      ctx.beginPath(); ctx.moveTo(9, 12); ctx.lineTo(15, 18); ctx.stroke();
       break;
-    case 'pistol': // pistoleer: tricorn + pistol
+    case 'pistol': // pistoleer: wide tricorn + long pistol, smoke wisp
       ctx.fillStyle = '#2e2a3a';
-      ctx.beginPath(); ctx.ellipse(0, -23, 15, 5, 0, 0, Math.PI * 2); ctx.fill();
-      ctx.fillRect(-8, -30, 16, 8);
-      ctx.strokeStyle = '#4a3626'; ctx.lineWidth = 5;
-      ctx.beginPath(); ctx.moveTo(10, 2); ctx.lineTo(24, -3); ctx.stroke();
-      ctx.strokeStyle = '#9aa4ac'; ctx.lineWidth = 3;
-      ctx.beginPath(); ctx.moveTo(20, -4); ctx.lineTo(29, -6); ctx.stroke();
+      ctx.beginPath(); ctx.ellipse(0, -23, 17, 6, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.fillRect(-9, -33, 18, 10);
+      ctx.fillStyle = '#ffd678';
+      ctx.fillRect(-9, -25, 18, 3);
+      ctx.strokeStyle = '#4a3626'; ctx.lineWidth = 6;
+      ctx.beginPath(); ctx.moveTo(9, 4); ctx.lineTo(22, -2); ctx.stroke();
+      ctx.strokeStyle = '#c8d2d8'; ctx.lineWidth = 4;
+      ctx.beginPath(); ctx.moveTo(19, -3); ctx.lineTo(33, -7); ctx.stroke();
+      ctx.strokeStyle = 'rgba(220,235,240,0.8)'; ctx.lineWidth = 2.6;
+      ctx.beginPath(); ctx.arc(35, -13, 5, Math.PI * 0.1, Math.PI * 1.1, true); ctx.stroke();
       break;
-    case 'anchor': // brute: bald, huge anchor
+    case 'anchor': // brute: bald, anchor nearly as tall as he is
       ctx.fillStyle = '#d8b08c';
-      ctx.beginPath(); ctx.arc(0, -19, 10, Math.PI, 0); ctx.fill();
-      ctx.strokeStyle = '#37474f'; ctx.lineWidth = 5;
-      ctx.beginPath(); ctx.moveTo(16, -20); ctx.lineTo(16, 18); ctx.stroke();
-      ctx.beginPath(); ctx.arc(16, -24, 5, 0, Math.PI * 2); ctx.stroke();
-      ctx.beginPath(); ctx.arc(16, 8, 13, 0.25, Math.PI - 0.25); ctx.stroke();
+      ctx.beginPath(); ctx.arc(0, -19, 11, Math.PI, 0); ctx.fill();
+      ctx.fillStyle = '#37474f';
+      ctx.fillRect(-11, -21, 22, 4);
+      ctx.strokeStyle = '#2e3a42'; ctx.lineWidth = 7;
+      ctx.beginPath(); ctx.moveTo(17, -24); ctx.lineTo(17, 20); ctx.stroke();
+      ctx.lineWidth = 5;
+      ctx.beginPath(); ctx.arc(17, -29, 6, 0, Math.PI * 2); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(6, -14); ctx.lineTo(28, -14); ctx.stroke();
+      ctx.lineWidth = 6.5;
+      ctx.beginPath(); ctx.arc(17, 6, 16, 0.2, Math.PI - 0.2); ctx.stroke();
+      ctx.fillStyle = '#2e3a42';
+      ctx.beginPath();
+      ctx.moveTo(1, 12); ctx.lineTo(-3, 2); ctx.lineTo(7, 6); ctx.closePath(); ctx.fill();
+      ctx.beginPath();
+      ctx.moveTo(33, 12); ctx.lineTo(37, 2); ctx.lineTo(27, 6); ctx.closePath(); ctx.fill();
       break;
-    case 'fog': // fogcaller: pale mask + mist wisps
+    case 'fog': // fogcaller: pale mask, horned hood, mist wisps
+      ctx.fillStyle = unit.dark;
+      ctx.beginPath();
+      ctx.moveTo(-13, -8); ctx.quadraticCurveTo(-14, -34, 0, -36);
+      ctx.quadraticCurveTo(14, -34, 13, -8); ctx.quadraticCurveTo(0, -15, -13, -8);
+      ctx.fill();
       ctx.fillStyle = '#e8f2ee';
-      ctx.beginPath(); ctx.ellipse(0, -17, 8.5, 10, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.ellipse(0, -17, 9, 11, 0, 0, Math.PI * 2); ctx.fill();
       ctx.fillStyle = '#17352e';
-      ctx.beginPath(); ctx.arc(-3.5, -18, 2, 0, Math.PI * 2); ctx.fill();
-      ctx.beginPath(); ctx.arc(3.5, -18, 2, 0, Math.PI * 2); ctx.fill();
-      ctx.strokeStyle = 'rgba(190,235,225,0.9)'; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.arc(-3.8, -18, 2.4, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(3.8, -18, 2.4, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.ellipse(0, -10, 2.6, 3.4, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = 'rgba(190,235,225,0.95)'; ctx.lineWidth = 4;
       for (let i = 0; i < 3; i++) {
         ctx.beginPath();
-        ctx.arc(-14 + i * 13, -30 - (i % 2) * 5, 6, Math.PI * 0.1, Math.PI * 0.9, true);
+        ctx.arc(-16 + i * 15, -38 - (i % 2) * 6, 7.5, Math.PI * 0.1, Math.PI * 0.9, true);
         ctx.stroke();
       }
       break;
-    case 'captain': // Vex: red coat, tall hat, gale sabre
+    case 'captain': // Vex: tall captain hat, gold epaulettes, gale sabre
       ctx.fillStyle = '#26303a';
-      ctx.fillRect(-9, -38, 18, 15);
-      ctx.beginPath(); ctx.ellipse(0, -23, 16, 5, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.fillRect(-10, -44, 20, 19);
+      ctx.beginPath(); ctx.ellipse(0, -25, 18, 6, 0, 0, Math.PI * 2); ctx.fill();
       ctx.fillStyle = '#ffd678';
-      ctx.fillRect(-9, -27, 18, 4);
-      ctx.strokeStyle = '#eef3f6'; ctx.lineWidth = 4;
-      ctx.beginPath(); ctx.moveTo(11, 6); ctx.quadraticCurveTo(26, -6, 24, -24); ctx.stroke();
+      ctx.fillRect(-10, -30, 20, 5);
+      ctx.beginPath(); ctx.arc(0, -37, 4, 0, Math.PI * 2); ctx.fill();
+      ctx.fillRect(-16, -11, 9, 5);
+      ctx.fillRect(7, -11, 9, 5);
+      ctx.strokeStyle = '#eef3f6'; ctx.lineWidth = 5;
+      ctx.beginPath(); ctx.moveTo(12, 8); ctx.quadraticCurveTo(30, -6, 27, -30); ctx.stroke();
       ctx.fillStyle = '#ffd678';
-      ctx.fillRect(-4, -4, 8, 8);
+      ctx.fillRect(-4.5, -4, 9, 9);
       break;
     default:
       break;
@@ -417,80 +604,182 @@ export function drawUnitFigure(ctx, unit, px, py, scale = 1, time = 0) {
   ctx.restore();
 }
 
+const BOARD_UNIT_SCALE = 1.28;
+
 function drawUnitOnBoard(ctx, state, unit, ui, time) {
   const { px, py } = tileCenter(unit.drawX, unit.drawY);
   const cx = px + unit.lungeX, cy = py + unit.lungeY;
   const isSelected = ui.selectedId === unit.id;
   const isActiveEnemy = state.activeEnemyId === unit.id;
 
-  // Team ring under the unit: gold for heroes, red for pirates.
-  ctx.strokeStyle = unit.side === 'hero' ? '#ffd24d' : '#ff5a4d';
-  ctx.lineWidth = isSelected || isActiveEnemy ? 4.5 : 3;
+  // Team ring under the unit: bright green heroes, bright red pirates,
+  // thick with a dark under-stroke so the side reads before the sprite does.
+  ctx.strokeStyle = 'rgba(10,16,20,0.65)';
+  ctx.lineWidth = 10;
   ctx.beginPath();
-  ctx.ellipse(cx, cy + 26, 24, 8, 0, 0, Math.PI * 2);
+  ctx.ellipse(cx, cy + 25, 29, 10, 0, 0, Math.PI * 2);
   ctx.stroke();
-  if (isSelected) {
+  ctx.strokeStyle = unit.side === 'hero' ? '#2fe673' : '#ff3527';
+  ctx.lineWidth = isSelected || isActiveEnemy ? 7 : 5.5;
+  ctx.beginPath();
+  ctx.ellipse(cx, cy + 25, 29, 10, 0, 0, Math.PI * 2);
+  ctx.stroke();
+  if (isSelected || isActiveEnemy) {
     const pulse = 3 + Math.sin(time / 220) * 2;
     ctx.strokeStyle = 'rgba(255,255,255,0.95)';
-    ctx.lineWidth = 3;
+    ctx.lineWidth = 3.5;
     ctx.beginPath();
-    ctx.ellipse(cx, cy + 26, 28 + pulse, 10 + pulse * 0.4, 0, 0, Math.PI * 2);
+    ctx.ellipse(cx, cy + 25, 34 + pulse, 12 + pulse * 0.4, 0, 0, Math.PI * 2);
     ctx.stroke();
-    ctx.fillStyle = '#ffffff';
-    ctx.beginPath();
-    ctx.moveTo(cx - 8, cy - 52);
-    ctx.lineTo(cx + 8, cy - 52);
-    ctx.lineTo(cx, cy - 40);
-    ctx.closePath();
-    ctx.fill();
   }
 
   const dimmed = unit.side === 'hero' && state.phase === 'player' && unit.hasActed;
   if (dimmed) ctx.globalAlpha = 0.55;
-  drawUnitFigure(ctx, unit, cx, cy - 2, 1, time);
+  drawUnitFigure(ctx, unit, cx, cy - 5, BOARD_UNIT_SCALE, time);
   ctx.globalAlpha = 1;
 
   // Shield bubble
   if (unit.shield > 0) {
-    ctx.strokeStyle = 'rgba(110,200,255,0.9)';
-    ctx.lineWidth = 2.5;
+    ctx.strokeStyle = 'rgba(110,200,255,0.95)';
+    ctx.lineWidth = 3;
     ctx.beginPath();
-    ctx.arc(cx, cy - 4, 27, 0, Math.PI * 2);
+    ctx.arc(cx, cy - 8, 34, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+}
+
+// HP pills and badges draw in their own pass after every figure, so a tall
+// sprite in the row below can never cover the pill of the unit above it.
+function drawUnitPill(ctx, state, unit, ui) {
+  const { px, py } = tileCenter(unit.drawX, unit.drawY);
+  const cx = px + unit.lungeX, cy = py + unit.lungeY;
+  const isSelected = ui.selectedId === unit.id;
+
+  if (isSelected) {
+    ctx.fillStyle = '#ffffff';
+    ctx.strokeStyle = 'rgba(10,16,20,0.7)';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(cx - 11, cy - 72);
+    ctx.lineTo(cx + 11, cy - 72);
+    ctx.lineTo(cx, cy - 56);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+  }
+  if (unit.shield > 0) {
+    ctx.fillStyle = 'rgba(10,30,44,0.92)';
+    roundRect(ctx, cx + 18, cy - 52, 34, 20, 6);
+    ctx.fill();
+    ctx.strokeStyle = '#6ec8ff';
+    ctx.lineWidth = 2;
     ctx.stroke();
     ctx.fillStyle = '#bfe6ff';
-    ctx.font = 'bold 13px Trebuchet MS, sans-serif';
+    ctx.font = '900 14px Trebuchet MS, sans-serif';
     ctx.textAlign = 'center';
-    ctx.fillText('⛨' + unit.shield, cx + 26, cy - 22);
+    ctx.fillText('⛨' + unit.shield, cx + 35, cy - 37);
   }
 
-  // HP bar + number, big enough to read on the shrunk cover.
-  const barW = 52, barX = cx - barW / 2, barY = cy + 29;
-  ctx.fillStyle = 'rgba(10,18,24,0.85)';
-  roundRect(ctx, barX - 2, barY - 2, barW + 4, 13, 4);
+  // HP pill: wide bar, bold number with a dark outline, readable at 768px.
+  const barW = 62, barX = cx - barW / 2, barY = cy + 28;
+  ctx.fillStyle = 'rgba(8,14,20,0.92)';
+  roundRect(ctx, barX - 3, barY - 3, barW + 6, 21, 7);
   ctx.fill();
+  ctx.strokeStyle = unit.side === 'hero' ? 'rgba(47,230,115,0.9)' : 'rgba(255,53,39,0.9)';
+  ctx.lineWidth = 2;
+  ctx.stroke();
   const frac = Math.max(0, unit.hp / unit.maxHp);
   ctx.fillStyle = frac > 0.5 ? '#58d977' : frac > 0.28 ? '#ffb347' : '#ff5a4d';
   if (frac > 0) {
-    roundRect(ctx, barX, barY, barW * frac, 9, 3);
+    roundRect(ctx, barX, barY, Math.max(10, barW * frac), 15, 5);
     ctx.fill();
   }
-  ctx.fillStyle = '#ffffff';
-  ctx.font = 'bold 12px Trebuchet MS, sans-serif';
+  ctx.font = '900 16px Trebuchet MS, sans-serif';
   ctx.textAlign = 'center';
-  ctx.fillText(`${unit.hp}`, cx, barY + 9);
+  ctx.lineWidth = 4;
+  ctx.strokeStyle = 'rgba(8,14,20,0.9)';
+  ctx.strokeText(`${unit.hp}`, cx, barY + 13);
+  ctx.fillStyle = '#ffffff';
+  ctx.fillText(`${unit.hp}`, cx, barY + 13);
 
+  const dimmed = unit.side === 'hero' && state.phase === 'player' && unit.hasActed;
   if (dimmed) {
+    ctx.fillStyle = '#2e9e57';
+    ctx.beginPath(); ctx.arc(cx + 30, cy - 38, 12, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2.5; ctx.stroke();
     ctx.fillStyle = '#ffffff';
-    ctx.font = 'bold 17px Trebuchet MS, sans-serif';
-    ctx.fillText('✓', cx + 25, cy - 26);
+    ctx.font = '900 16px Trebuchet MS, sans-serif';
+    ctx.fillText('✓', cx + 30, cy - 32);
   }
   if (unit.cooldownLeft > 0 && unit.side === 'hero') {
-    ctx.fillStyle = 'rgba(10,18,24,0.8)';
-    ctx.beginPath(); ctx.arc(cx - 26, cy - 26, 9, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = 'rgba(10,18,24,0.92)';
+    ctx.beginPath(); ctx.arc(cx - 31, cy - 38, 12, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = '#ffd24d'; ctx.lineWidth = 2.5; ctx.stroke();
     ctx.fillStyle = '#ffd24d';
-    ctx.font = 'bold 12px Trebuchet MS, sans-serif';
-    ctx.fillText(String(unit.cooldownLeft), cx - 26, cy - 22);
+    ctx.font = '900 15px Trebuchet MS, sans-serif';
+    ctx.fillText(String(unit.cooldownLeft), cx - 31, cy - 32);
   }
+}
+
+// Blast preview labels: "3x3" tag on the patch plus the exact damage over
+// every pirate inside it, skull when the blast would sink them.
+function drawBlastPreview(ctx, ui) {
+  if (!ui.blastCenter || !ui.abilityTiles || !ui.abilityTiles.length) return;
+  const xs = ui.abilityTiles.map((t) => t.x), ys = ui.abilityTiles.map((t) => t.y);
+  const bx = BOARD_X + Math.min(...xs) * TILE, by = BOARD_Y + Math.min(...ys) * TILE;
+  const bw = (Math.max(...xs) - Math.min(...xs) + 1) * TILE;
+  const bh = (Math.max(...ys) - Math.min(...ys) + 1) * TILE;
+  const label = `★ 3×3 BLAST −${ui.blastDamage}`;
+  ctx.font = '900 19px Trebuchet MS, sans-serif';
+  const labelW = ctx.measureText(label).width + 26;
+  // Tag straddles the patch's bottom edge, clear of the per-pirate pills.
+  const lx = bx + bw / 2 - labelW / 2, ly = by + bh - 15;
+  ctx.fillStyle = '#c75100';
+  roundRect(ctx, lx, ly, labelW, 30, 9);
+  ctx.fill();
+  ctx.strokeStyle = '#ffffff';
+  ctx.lineWidth = 2.5;
+  ctx.stroke();
+  ctx.fillStyle = '#ffffff';
+  ctx.textAlign = 'center';
+  ctx.fillText(label, bx + bw / 2, ly + 22);
+  for (const pirate of ui.strikeTargets || []) {
+    const { px, py } = tileCenter(pirate.x, pirate.y);
+    const lethal = ui.blastDamage >= pirate.hp + pirate.shield;
+    const text = lethal ? `−${ui.blastDamage} ☠` : `−${ui.blastDamage}`;
+    ctx.font = '900 21px Trebuchet MS, sans-serif';
+    const w = ctx.measureText(text).width + 20;
+    ctx.fillStyle = lethal ? '#b02020' : '#e05e00';
+    roundRect(ctx, px - w / 2, py - 66, w, 30, 9);
+    ctx.fill();
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 2.5;
+    ctx.stroke();
+    ctx.fillStyle = '#ffffff';
+    ctx.fillText(text, px, py - 44);
+  }
+}
+
+// Damage-preview pill over the hovered strike target: damage and hit chance
+// on the board itself, mirroring the side panel forecast.
+function drawPreviewPill(ctx, ui) {
+  if (!ui.preview || ui.blastCenter) return;
+  const { defender, forecast } = ui.preview;
+  const { px, py } = tileCenter(defender.x, defender.y);
+  const text = forecast.lethal
+    ? `−${forecast.damage} ☠ · ${forecast.hit}%`
+    : `−${forecast.damage} · ${forecast.hit}%`;
+  ctx.font = '900 19px Trebuchet MS, sans-serif';
+  const w = ctx.measureText(text).width + 22;
+  ctx.fillStyle = forecast.lethal ? '#b02020' : 'rgba(90,24,20,0.95)';
+  roundRect(ctx, px - w / 2, py - 68, w, 30, 9);
+  ctx.fill();
+  ctx.strokeStyle = '#ffb3a3';
+  ctx.lineWidth = 2.5;
+  ctx.stroke();
+  ctx.fillStyle = '#ffffff';
+  ctx.textAlign = 'center';
+  ctx.fillText(text, px, py - 46);
 }
 
 function drawEffects(ctx, state) {
@@ -555,20 +844,26 @@ export function drawBoard(ctx, state, ui, time) {
   const sorted = [...state.units].filter((u) => u.alive)
     .sort((a, b) => a.drawY - b.drawY);
   for (const unit of sorted) drawUnitOnBoard(ctx, state, unit, ui, time);
+  for (const unit of sorted) drawUnitPill(ctx, state, unit, ui);
+  drawBlastPreview(ctx, ui);
+  drawPreviewPill(ctx, ui);
   // Fallen marker for a just-defeated unit kept on stage (victory shot).
   for (const unit of state.units) {
     if (unit.alive || !unit.fallenShown) continue;
     const { px, py } = tileCenter(unit.x, unit.y);
     ctx.save();
-    ctx.translate(px, py + 16);
+    ctx.translate(px, py + 18);
     ctx.rotate(-Math.PI / 2.3);
-    ctx.globalAlpha = 0.75;
-    drawUnitFigure(ctx, unit, 0, 0, 0.95, 0);
+    ctx.globalAlpha = 0.8;
+    drawUnitFigure(ctx, unit, 0, 0, 1.2, 0);
     ctx.restore();
+    ctx.fillStyle = '#b02020';
+    ctx.beginPath(); ctx.arc(px + 27, py - 18, 14, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2.5; ctx.stroke();
     ctx.fillStyle = '#ffffff';
-    ctx.font = '900 22px Trebuchet MS, sans-serif';
+    ctx.font = '900 19px Trebuchet MS, sans-serif';
     ctx.textAlign = 'center';
-    ctx.fillText('✕', px + 24, py - 14);
+    ctx.fillText('✕', px + 27, py - 11);
   }
   drawEffects(ctx, state);
   ctx.strokeStyle = 'rgba(255,210,120,0.55)';

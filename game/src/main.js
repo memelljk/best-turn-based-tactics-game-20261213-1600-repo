@@ -24,6 +24,7 @@ const ui = {
   fastEnemy: false, muted: false, message: '', messageUntil: 0,
   moveTiles: null, attackTiles: null, abilityTiles: null, strikeTargets: [],
   pathPreview: null, preview: null, selectedUnit: null, inspectedUnit: null,
+  blastCenter: null, blastDamage: 8, blastPreview: null,
 };
 
 function createState(missionIndex, carry = null, level = 0) {
@@ -337,6 +338,8 @@ function refreshDerived() {
   ui.strikeTargets = [];
   ui.pathPreview = null;
   ui.preview = null;
+  ui.blastCenter = null;
+  ui.blastPreview = null;
 
   const heroReady = selected && state.phase === 'player' && state.screen === 'playing' && !selected.hasActed;
   if (heroReady && ui.mode === 'move') {
@@ -364,6 +367,16 @@ function refreshDerived() {
       ui.strikeTargets = livingEnemies(state).filter((e) =>
         Math.abs(e.x - center.x) <= 1 && Math.abs(e.y - center.y) <= 1 &&
         manhattan(selected.x, selected.y, center.x, center.y) <= ability.range);
+      // Blast forecast for the board labels and side panel: fixed 8 damage,
+      // exactly what resolveAreaBlast will deal to every pirate in the patch.
+      ui.blastCenter = center;
+      ui.blastDamage = 8;
+      ui.blastPreview = {
+        caster: selected,
+        victims: ui.strikeTargets,
+        damage: ui.blastDamage,
+        inRange: manhattan(selected.x, selected.y, center.x, center.y) <= ability.range,
+      };
     } else if (ability.kind === 'dash') {
       ui.moveTiles = reachableTiles(state, selected, ability.range);
       if (ui.hoverTile) {
@@ -387,7 +400,8 @@ function refreshDerived() {
   const previewTarget = (ui.hoverUnit && ui.hoverUnit.side === 'enemy')
     ? ui.hoverUnit
     : state.units.find((u) => u.id === ui.previewTargetId && u.alive);
-  if (selected && previewTarget && state.phase === 'player') {
+  const aimingBlast = ui.mode === 'ability' && selected && selected.ability.kind === 'aoe';
+  if (selected && previewTarget && state.phase === 'player' && !aimingBlast) {
     const inAbility = ui.mode === 'ability' && selected.ability.kind === 'longshot';
     const range = inAbility ? selected.ability.range : effectiveRange(state, selected);
     if (manhattan(selected.x, selected.y, previewTarget.x, previewTarget.y) <= range) {
@@ -399,7 +413,8 @@ function refreshDerived() {
       };
     }
   }
-  ui.inspectedUnit = ui.preview ? selected : (inspected || ui.hoverUnit || selected);
+  ui.inspectedUnit = (ui.preview || ui.blastPreview)
+    ? selected : (inspected || ui.hoverUnit || selected);
 }
 
 function handleBoardClick(tile) {
@@ -460,18 +475,24 @@ function handleClick(point) {
   if (headerButton === 'restart') { startMission(state.missionIndex); return; }
 
   if (state.screen === 'start') {
-    if (buttonAtPoint(point, ['overlayPrimary'])) startMission(state.missionIndex);
+    if (buttonAtPoint(point, ['startPrimary'])) startMission(state.missionIndex);
     return;
   }
   if (state.screen === 'victory' || state.screen === 'defeat') {
     if (buttonAtPoint(point, ['overlayPrimary'])) {
       if (state.screen === 'victory' && state.missionIndex < MISSIONS.length - 1) {
+        // NEXT MISSION, heroes carried over patched up.
         const carry = state.units.filter((u) => u.side === 'hero')
           .map((u) => ({ hpFrac: u.hp / u.maxHp, alive: u.alive }));
         startMission(state.missionIndex + 1, carry, state.level + 1);
-      } else if (state.screen === 'victory') startMission(0);
-      else startMission(state.missionIndex);
-    } else if (buttonAtPoint(point, ['overlaySecondary'])) startMission(0);
+      } else {
+        // REPLAY / RETRY this same mission from a fresh deployment.
+        startMission(state.missionIndex);
+      }
+    } else if (buttonAtPoint(point, ['overlaySecondary'])) {
+      // BACK TO MISSION 1: a genuinely different destination.
+      startMission(0);
+    }
     return;
   }
 
@@ -529,7 +550,7 @@ function handleCommand(command) {
     startMission(state.missionIndex); return;
   }
   if ((state.screen === 'victory' || state.screen === 'defeat') && command === 'confirm') {
-    handleClick({ x: 640, y: 590 }); return;
+    handleClick({ x: 715, y: 552 }); return;
   }
   if (state.screen !== 'playing') return;
 

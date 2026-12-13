@@ -34,7 +34,7 @@ function stageCover(api) {
     'Kip darts through the swamp and cuts the deckhand for 8.',
     'Bram raises Shieldwall — Bram, Sela gain 7 shield.',
     'Mist Pistoleer misses Mira (rolled 71 vs 62% — pinewood cover -20%).',
-    'Sela takes aim: blue tiles move, red tiles strike. Hover = preview.',
+    'Sela takes aim: blue moves, purple strikes. Hover = preview.',
   ]);
   place(hero(state, 'Bram'), 4, 3, 27, { shield: 7 });
   place(hero(state, 'Sela'), 3, 2, 22, { shield: 7 });
