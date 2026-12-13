@@ -2,7 +2,7 @@
 import { terrainAt } from './terrain-maps.js';
 import { manhattan, effectiveRange } from './pathfinding.js';
 
-// Deterministic seeded random so staged screenshots and replays resolve the same way.
+// Deterministic seeded random so demo scenes and replays resolve the same way.
 export function makeRng(seed) {
   let s = (seed >>> 0) || 1;
   return function nextRandom() {

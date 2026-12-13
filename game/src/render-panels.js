@@ -92,10 +92,15 @@ export function drawHeader(ctx, state, ui) {
   drawButton(ctx, buttons.mute, ui.muted ? 'MUTE' : 'SOUND', null, true, '#2b5a73');
   drawButton(ctx, buttons.help, 'HELP', null, true, '#2b5a73');
   drawButton(ctx, buttons.restart, '↻', null, true, '#2b5a73');
-  ctx.fillStyle = state.phase === 'player' ? '#58d977' : '#ff8a5c';
+  const ended = state.screen === 'victory' || state.screen === 'defeat';
+  ctx.fillStyle = ended
+    ? (state.screen === 'victory' ? '#58d977' : '#ff7a6b')
+    : state.phase === 'player' ? '#58d977' : '#ff8a5c';
   ctx.font = '900 17px Trebuchet MS, sans-serif';
   ctx.textAlign = 'right';
-  ctx.fillText(state.phase === 'player' ? '● YOUR TURN' : '● PIRATE TURN', 1046, 37);
+  ctx.fillText(ended
+    ? (state.screen === 'victory' ? '✓ MISSION COMPLETE' : '✕ MISSION FAILED')
+    : state.phase === 'player' ? '● YOUR TURN' : '● PIRATE TURN', 1046, 37);
 }
 
 // Initiative chips: acting side first, fastest first; selected/active ringed, spent units ticked.
@@ -125,45 +130,46 @@ export function drawTurnOrderBar(ctx, state, ui, time) {
     ctx.fillStyle = unit.side === 'hero' ? '#2fe673' : '#ff3527';
     roundRect(ctx, x + 2, y + 5, 5, h - 10, 2.5);
     ctx.fill();
-    drawUnitFigure(ctx, unit, x + 20, y + 25, 0.52, time);
+    drawUnitFigure(ctx, unit, x + 16, y + 25, 0.48, time);
+    // Name + HP only, set large enough to read at contact-sheet size;
+    // speed lives in the unit panel, not on the chip.
+    const textX = x + 31, textW = chipW - 36;
+    const showBadge = !unit.alive || (unit.hasActed && !waiting);
     ctx.textAlign = 'left';
     ctx.fillStyle = '#ffffff';
-    ctx.font = '900 14px Trebuchet MS, sans-serif';
+    ctx.font = '900 15.5px Trebuchet MS, sans-serif';
     const shortNames = {
       'Fog Deckhand': 'Deckhand', 'Mist Pistoleer': 'Pistol',
       'Harbour Brute': 'Brute', 'Captain Vex': 'Capt. Vex',
     };
-    ctx.fillText(shortNames[unit.name] || unit.name, x + 35, y + 16, chipW - 40);
-    // HP number rides inside its bar; speed gets its own line underneath.
+    ctx.fillText(shortNames[unit.name] || unit.name, textX, y + 18, textW);
+    // HP number rides inside its bar; the bar stops short of the badge.
+    const barW = textW - (showBadge ? 20 : 0);
     ctx.fillStyle = 'rgba(0,0,0,0.65)';
-    roundRect(ctx, x + 35, y + 20, chipW - 41, 12, 4);
+    roundRect(ctx, textX, y + 23, barW, 15, 4);
     ctx.fill();
     const frac = Math.max(0, unit.hp / unit.maxHp);
     ctx.fillStyle = frac > 0.5 ? '#58d977' : frac > 0.28 ? '#ffb347' : '#ff5a4d';
     if (frac > 0) {
-      roundRect(ctx, x + 35, y + 20, Math.max(8, (chipW - 41) * frac), 12, 4);
+      roundRect(ctx, textX, y + 23, Math.max(8, barW * frac), 15, 4);
       ctx.fill();
     }
     ctx.fillStyle = '#ffffff';
-    ctx.font = '900 11.5px Trebuchet MS, sans-serif';
+    ctx.font = '900 13px Trebuchet MS, sans-serif';
     ctx.textAlign = 'center';
     ctx.lineWidth = 3;
     ctx.strokeStyle = 'rgba(8,14,20,0.85)';
-    ctx.strokeText(`${unit.hp} HP`, x + 35 + (chipW - 41) / 2, y + 30);
-    ctx.fillText(`${unit.hp} HP`, x + 35 + (chipW - 41) / 2, y + 30);
-    ctx.textAlign = 'left';
-    ctx.fillStyle = '#a8d4e6';
-    ctx.font = '900 12px Trebuchet MS, sans-serif';
-    ctx.fillText(`SPD ${unit.speed}`, x + 35, y + 42);
+    ctx.strokeText(`${unit.hp} HP`, textX + barW / 2, y + 35);
+    ctx.fillText(`${unit.hp} HP`, textX + barW / 2, y + 35);
     ctx.globalAlpha = 1;
-    if (!unit.alive || (unit.hasActed && !waiting)) {
+    if (showBadge) {
       ctx.fillStyle = unit.alive ? '#2e9e57' : '#b02020';
-      ctx.beginPath(); ctx.arc(x + chipW - 12, y + 35, 10.5, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(x + chipW - 11.5, y + 30.5, 10, 0, Math.PI * 2); ctx.fill();
       ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2.2; ctx.stroke();
       ctx.fillStyle = '#ffffff';
       ctx.font = '900 14px Trebuchet MS, sans-serif';
       ctx.textAlign = 'center';
-      ctx.fillText(unit.alive ? '✓' : '✕', x + chipW - 12, y + 40);
+      ctx.fillText(unit.alive ? '✓' : '✕', x + chipW - 11.5, y + 35.5);
     }
   });
 }
@@ -183,22 +189,36 @@ function statCell(ctx, x, y, label, value) {
 
 export function drawSidePanel(ctx, state, ui, time) {
   const x = PANEL_X;
-  // Objective strip
+  const ended = state.screen === 'victory' || state.screen === 'defeat';
+  const victory = state.screen === 'victory';
+  // Objective strip — once the mission ends it reports the result, not a
+  // live pirate count, and the action buttons below all stand down.
   panelBox(ctx, x, BOARD_Y, PANEL_W, 66);
   ctx.textAlign = 'left';
   ctx.fillStyle = '#ffd24d';
   ctx.font = '900 15px Trebuchet MS, sans-serif';
   ctx.fillText(`OBJECTIVE · TURN ${state.turn}`, x + 14, BOARD_Y + 22);
-  ctx.fillStyle = '#ffffff';
-  ctx.font = 'bold 15px Trebuchet MS, sans-serif';
-  wrapText(ctx, state.mission.objective, x + 14, BOARD_Y + 43, 268, 17, 2);
+  if (ended) {
+    ctx.fillStyle = victory ? '#58d977' : '#ff7a6b';
+    ctx.font = '900 17px Trebuchet MS, sans-serif';
+    ctx.fillText(victory ? '✓ OBJECTIVE COMPLETE' : '✕ OBJECTIVE FAILED', x + 14, BOARD_Y + 44, 268);
+    ctx.fillStyle = '#9fc6d8';
+    ctx.font = 'bold 12px Trebuchet MS, sans-serif';
+    ctx.fillText(state.mission.objective, x + 14, BOARD_Y + 60, 246);
+  } else {
+    ctx.fillStyle = '#ffffff';
+    ctx.font = 'bold 15px Trebuchet MS, sans-serif';
+    wrapText(ctx, state.mission.objective, x + 14, BOARD_Y + 43, 268, 17, 2);
+  }
   ctx.textAlign = 'center';
-  ctx.fillStyle = '#ff8a7a';
+  ctx.fillStyle = ended ? (victory ? '#58d977' : '#ff7a6b') : '#ff8a7a';
   ctx.font = '900 30px Trebuchet MS, sans-serif';
-  ctx.fillText(String(livingEnemies(state).length), x + PANEL_W - 48, BOARD_Y + 34);
+  ctx.fillText(ended ? (victory ? '✓' : '✕') : String(livingEnemies(state).length),
+    x + PANEL_W - 48, BOARD_Y + 34);
   ctx.fillStyle = '#d8ecf4';
   ctx.font = 'bold 11px Trebuchet MS, sans-serif';
-  ctx.fillText('PIRATES LEFT', x + PANEL_W - 48, BOARD_Y + 52);
+  ctx.fillText(ended ? (victory ? 'COMPLETE' : 'FAILED') : 'PIRATES LEFT',
+    x + PANEL_W - 48, BOARD_Y + 52);
   ctx.fillStyle = '#8fe6a8';
   ctx.font = '900 22px Trebuchet MS, sans-serif';
   ctx.fillText(`${livingHeroes(state).length}/5`, x + PANEL_W - 128, BOARD_Y + 34);
@@ -228,7 +248,7 @@ export function drawSidePanel(ctx, state, ui, time) {
     ctx.fillText(unit.name, x + 116, 234);
     ctx.fillStyle = '#ffd24d';
     ctx.font = 'bold 15px Trebuchet MS, sans-serif';
-    ctx.fillText(`${unit.title} · ${unit.role}`, x + 116, 255);
+    ctx.fillText(`${unit.title} · ${unit.role} · SPD ${unit.speed}`, x + 116, 255, PANEL_W - 130);
     ctx.fillStyle = 'rgba(0,0,0,0.55)';
     roundRect(ctx, x + 116, 264, 196, 19, 5);
     ctx.fill();
@@ -244,13 +264,13 @@ export function drawSidePanel(ctx, state, ui, time) {
     statCell(ctx, x + 280, 290, 'DAMAGE', unit.damage);
     // Ability line under the portrait
     ctx.textAlign = 'left';
-    ctx.fillStyle = unit.cooldownLeft > 0 ? '#8aa4b2' : '#8fe6a8';
+    ctx.fillStyle = ended || unit.cooldownLeft > 0 ? '#8aa4b2' : '#8fe6a8';
     ctx.font = '900 16px Trebuchet MS, sans-serif';
-    ctx.fillText(`★ ${unit.ability.name}${unit.cooldownLeft > 0 ? ` (ready in ${unit.cooldownLeft})` : ' — READY'}`, x + 14, 344);
+    ctx.fillText(`★ ${unit.ability.name}${ended ? '' : unit.cooldownLeft > 0 ? ` (ready in ${unit.cooldownLeft})` : ' — READY'}`, x + 14, 344);
     ctx.fillStyle = '#d8ecf4';
     ctx.font = '14px Trebuchet MS, sans-serif';
     wrapText(ctx, unit.ability.text, x + 14, 361, PANEL_W - 28, 16, 1);
-    if (unit.side === 'hero' && state.phase === 'player') {
+    if (unit.side === 'hero' && state.phase === 'player' && !ended) {
       ctx.textAlign = 'right';
       ctx.fillStyle = unit.hasActed ? '#8aa4b2' : '#58d977';
       ctx.font = '900 14px Trebuchet MS, sans-serif';
@@ -260,11 +280,32 @@ export function drawSidePanel(ctx, state, ui, time) {
 
   // Damage forecast / blast forecast / mend forecast / pirate threat readout
   panelBox(ctx, x, 374, PANEL_W, 126,
-    ui.blastPreview ? 'rgba(80,40,10,0.95)'
-      : ui.healPreview ? 'rgba(16,58,36,0.95)'
-        : ui.preview ? 'rgba(66,26,24,0.95)' : 'rgba(13,32,44,0.92)');
+    ended ? (victory ? 'rgba(16,58,36,0.95)' : 'rgba(66,26,24,0.95)')
+      : ui.blastPreview ? 'rgba(80,40,10,0.95)'
+        : ui.healPreview ? 'rgba(16,58,36,0.95)'
+          : ui.preview ? 'rgba(66,26,24,0.95)' : 'rgba(13,32,44,0.92)');
   ctx.textAlign = 'left';
-  if (ui.healPreview) {
+  if (ended) {
+    ctx.fillStyle = victory ? '#8fe6a8' : '#ffb3a3';
+    ctx.font = '900 15px Trebuchet MS, sans-serif';
+    ctx.fillText('MISSION REPORT', x + 14, 386);
+    ctx.fillStyle = '#ffffff';
+    ctx.font = '900 22px Trebuchet MS, sans-serif';
+    ctx.fillText(victory ? 'The light holds!' : 'The fog wins…', x + 14, 414);
+    ctx.font = 'bold 16px Trebuchet MS, sans-serif';
+    ctx.fillStyle = '#d8ecf4';
+    ctx.fillText(
+      `Turns ${state.turn} (par ${state.mission.parTurns}) · Heroes standing ` +
+      `${livingHeroes(state).length}/5 · Pirates sunk ${state.piratesSunk}`,
+      x + 14, 440, PANEL_W - 28);
+    ctx.fillText(victory
+      ? 'No further orders — replay this isle or head back to Mission 1.'
+      : 'No further orders — retry this isle or head back to Mission 1.',
+      x + 14, 464, PANEL_W - 28);
+    ctx.fillStyle = '#a8d4e6';
+    ctx.font = '13px Trebuchet MS, sans-serif';
+    ctx.fillText('Use the buttons on the mission card.', x + 14, 488);
+  } else if (ui.healPreview) {
     const { healer, target, forecast } = ui.healPreview;
     ctx.fillStyle = '#8fe6a8';
     ctx.font = '900 15px Trebuchet MS, sans-serif';
@@ -482,7 +523,13 @@ export function drawSidePanel(ctx, state, ui, time) {
   // then end turn. Danger stays live during the pirate phase too.
   const buttons = buttonRects();
   const selected = ui.selectedUnit;
-  if (state.phase === 'enemy') {
+  if (ended) {
+    // Mission over: every action button stands down, greyed and inert —
+    // the only live choices are on the mission card.
+    drawButton(ctx, buttons.ability, victory ? '✓ MISSION COMPLETE' : '✕ MISSION FAILED',
+      'no further orders', false);
+    drawButton(ctx, buttons.wait, 'STAND DOWN', '—', false);
+  } else if (state.phase === 'enemy') {
     drawButton(ctx, buttons.ability, 'PIRATES MOVING…', 'watch the fog', false, '#7a3b2e');
     drawButton(ctx, buttons.speed, ui.fastEnemy ? 'SPEED ×3' : 'SPEED ×1', 'click to toggle', true, '#2b5a73');
   } else {
@@ -495,12 +542,18 @@ export function drawSidePanel(ctx, state, ui, time) {
       Boolean(selected && !selected.hasActed), '#2b5a73');
   }
   drawButton(ctx, buttons.danger,
-    ui.dangerOn ? '⚠ DANGER: ON' : '⚠ DANGER ZONE',
-    'pirate reach next turn · D', true, ui.dangerOn ? '#b02020' : '#5a3a3a');
+    !ended && ui.dangerOn ? '⚠ DANGER: ON' : '⚠ DANGER ZONE',
+    ended ? 'mission over' : 'pirate reach next turn · D',
+    !ended, ui.dangerOn ? '#b02020' : '#5a3a3a');
   drawButton(ctx, buttons.undo, '↩ UNDO MOVE',
-    ui.undoAvailable && selected ? `${selected.name} back to start · U` : 'after moving, before acting · U',
-    Boolean(ui.undoAvailable), '#2b5a73');
-  if (state.phase === 'enemy') {
+    ended ? 'mission over'
+      : ui.undoAvailable && selected ? `${selected.name} back to start · U` : 'after moving, before acting · U',
+    Boolean(!ended && ui.undoAvailable), '#2b5a73');
+  if (ended) {
+    drawButton(ctx, buttons.endTurn,
+      victory ? '✓ OBJECTIVE COMPLETE' : '✕ OBJECTIVE FAILED',
+      'pick replay or Mission 1 on the card', false);
+  } else if (state.phase === 'enemy') {
     drawButton(ctx, buttons.endTurn, 'ENEMY TURN', 'your heroes brace…', false, '#7a3b2e');
   } else {
     const readyCount = livingHeroes(state).filter((u) => !u.hasActed).length;
@@ -538,7 +591,7 @@ export function drawBottomStrip(ctx, state, ui) {
     ['rgba(235,45,35,0.5)', 'Strike', 'strike'],
     ['rgba(170,95,240,0.55)', 'Both ·', null],
     ['rgba(255,105,0,0.6)', '3×3 blast', null],
-    ['rgba(230,50,40,0.25)', 'Danger D', 'danger'],
+    ['rgba(230,50,40,0.14)', 'Danger D', 'danger'],
   ];
   ctx.textAlign = 'left';
   let lx = 28;
@@ -554,10 +607,10 @@ export function drawBottomStrip(ctx, state, ui) {
       ctx.save();
       roundRect(ctx, lx, 740, 16, 16, 4);
       ctx.clip();
-      ctx.strokeStyle = hatch === 'danger' ? 'rgba(255,64,48,0.95)' : 'rgba(255,92,72,0.95)';
-      ctx.lineWidth = 1.8;
+      ctx.strokeStyle = hatch === 'danger' ? 'rgba(255,72,52,0.55)' : 'rgba(255,92,72,0.95)';
+      ctx.lineWidth = hatch === 'danger' ? 1.4 : 1.8;
       ctx.beginPath();
-      for (let d = -16; d < 32; d += 6) {
+      for (let d = -16; d < 32; d += hatch === 'danger' ? 8 : 6) {
         if (hatch === 'strike') { ctx.moveTo(lx + d, 740); ctx.lineTo(lx + d + 16, 756); }
         else { ctx.moveTo(lx + d + 16, 740); ctx.lineTo(lx + d, 756); }
       }

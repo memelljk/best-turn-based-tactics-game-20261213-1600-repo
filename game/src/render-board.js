@@ -278,10 +278,12 @@ function drawOverlays(ctx, state, ui, time) {
   if (ui.dangerOn && ui.dangerTiles) {
     for (const tile of ui.dangerTiles.values()) {
       const px = BOARD_X + tile.x * TILE, py = BOARD_Y + tile.y * TILE;
-      ctx.fillStyle = 'rgba(230,50,40,0.10)';
+      ctx.fillStyle = 'rgba(230,50,40,0.06)';
       roundRect(ctx, px + 3, py + 3, TILE - 6, TILE - 6, 9);
       ctx.fill();
-      hatchTile(ctx, px, py, 'rgba(255,64,48,0.42)', -1, 16, 2.2);
+      // Sparse, faint hatching: the zone reads as a warning wash while the
+      // terrain and units underneath stay fully legible.
+      hatchTile(ctx, px, py, 'rgba(255,72,52,0.30)', -1, 24, 1.6);
     }
   }
   // Range overlays are translucent tints (alpha ~0.3) with firm borders:
@@ -924,7 +926,7 @@ export function drawBoard(ctx, state, ui, time) {
   drawBlastPreview(ctx, ui);
   drawPreviewPill(ctx, ui);
   drawHealPreviewPill(ctx, ui);
-  // Fallen marker for a just-defeated unit kept on stage (victory shot).
+  // Fallen marker for a just-defeated unit kept on the board (victory scene).
   for (const unit of state.units) {
     if (unit.alive || !unit.fallenShown) continue;
     const { px, py } = tileCenter(unit.x, unit.y);

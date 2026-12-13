@@ -1,4 +1,5 @@
-// Deterministic screenshot staging: real mid-battle states reached through the game's own rules and UI.
+// Demo scenes (?scene=cover|preview|enemy|victory): deterministic mid-battle
+// states reached through the game's own rules and UI, for screenshots and demos.
 function place(unit, x, y, hp, extra = {}) {
   unit.x = x; unit.y = y; unit.drawX = x; unit.drawY = y;
   if (hp !== undefined) unit.hp = hp;
@@ -14,7 +15,7 @@ function pirates(state, key) {
   return state.units.filter((u) => u.side === 'enemy' && u.key === key);
 }
 
-function setup(api, missionIndex, turn, logLines) {
+function baseScene(api, missionIndex, turn, logLines) {
   const state = api.createState(missionIndex);
   state.screen = 'playing';
   state.phase = 'player';
@@ -31,8 +32,8 @@ function setup(api, missionIndex, turn, logLines) {
   return state;
 }
 
-function stageCover(api) {
-  const state = setup(api, 0, 3, [
+function setupCoverScene(api) {
+  const state = baseScene(api, 0, 3, [
     'Kip darts through the swamp and cuts the deckhand for 8.',
     'Bram raises Shieldwall — Bram, Sela gain 7 shield.',
     'Mist Pistoleer misses Mira (rolled 71 vs 62% — pinewood cover -20%).',
@@ -57,8 +58,8 @@ function stageCover(api) {
   api.ui.message = 'Sela: strike the bracketed pirate!';
 }
 
-function stagePreview(api) {
-  const state = setup(api, 1, 4, [
+function setupBlastScene(api) {
+  const state = baseScene(api, 1, 4, [
     'Sela’s Longshot drops the pistoleer to 2 HP.',
     'Fogcaller mends the brute for 10 HP — kill the shaman first!',
     'Bram holds the pinewood: pirate shots suffer -20% cover.',
@@ -86,14 +87,14 @@ function stagePreview(api) {
   api.ui.message = 'Starfall: 3 pirates in the blast!';
 }
 
-function stageEnemyTurn(api) {
-  const state = setup(api, 2, 5, [
+function setupPirateTurnScene(api) {
+  const state = baseScene(api, 2, 5, [
     'Orin’s Starfall blasts deckhand, brute for 8.',
     'Captain Vex uses Gale Cut — Bram takes 17, shield absorbs 7.',
     'Mist Pistoleer misses Sela (rolled 88 vs 72% — high ground cover).',
     'Danger zone (D): red hatching = pirate reach next turn.',
   ]);
-  // Danger zone on for this shot: hatched pirate reach under the action,
+  // Danger zone on for this scene: hatched pirate reach under the action,
   // DANGER button lit, hover-tile threat count in the panel.
   api.ui.dangerOn = true;
   state.phase = 'enemy';
@@ -126,8 +127,8 @@ function stageEnemyTurn(api) {
   api.ui.hoverTile = { x: brute.x, y: brute.y };
 }
 
-function stageVictory(api) {
-  const state = setup(api, 2, 6, [
+function setupVictoryScene(api) {
+  const state = baseScene(api, 2, 6, [
     'Sela’s Longshot crits Captain Vex for 20 CRITICAL.',
     'Kip slips in and finishes the captain — down!',
     'The fog breaks. The great lantern burns on.',
@@ -154,14 +155,14 @@ function stageVictory(api) {
   api.ui.hoverTile = null;
 }
 
-const STAGES = {
-  cover: stageCover,
-  preview: stagePreview,
-  enemy: stageEnemyTurn,
-  victory: stageVictory,
+const SCENES = {
+  cover: setupCoverScene,
+  preview: setupBlastScene,
+  enemy: setupPirateTurnScene,
+  victory: setupVictoryScene,
 };
 
-export function applyShotStage(name, api) {
-  const stage = STAGES[name];
-  if (stage) stage(api);
+export function applyDemoScene(name, api) {
+  const scene = SCENES[name];
+  if (scene) scene(api);
 }

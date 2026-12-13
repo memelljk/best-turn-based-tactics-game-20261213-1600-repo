@@ -77,7 +77,7 @@ before acting), `enemy-ai.js` (cover-seeking pirate planner),
 `turn-order.js` (phases, objectives, stars), `render-board.js` (terrain,
 translucent overlays, class silhouettes), `render-panels.js` (initiative
 bar, preview panel, log, overlays), `input-controls.js`, `sound-synth.js`
-(procedural WebAudio), `shot-staging.js` (deterministic screenshot states)
+(procedural WebAudio), `demo-scenes.js` (deterministic demo scenes)
 and `main.js` (turn flow and animation).
 
 All art is procedural canvas drawing and all sound is synthesized — original

@@ -11,13 +11,13 @@ import { drawBoard } from './render-board.js';
 import { drawHeader, drawTurnOrderBar, drawSidePanel, drawBottomStrip, drawPhaseBanner, drawStartOverlay, drawEndOverlay, drawHelpOverlay } from './render-panels.js';
 import { attachInput, tileAtPoint, buttonAtPoint } from './input-controls.js';
 import * as sfx from './sound-synth.js';
-import { applyShotStage } from './shot-staging.js';
+import { applyDemoScene } from './demo-scenes.js';
 
 const canvas = document.getElementById('board');
 const ctx = canvas.getContext('2d');
 const params = new URLSearchParams(location.search);
 const seed = Number(params.get('seed') || 7);
-const shotName = params.get('shot');
+const sceneName = params.get('scene');
 
 let state = null;
 const ui = {
@@ -54,7 +54,7 @@ function createState(missionIndex, carry = null, level = 0) {
     log: [`${mission.title}`, mission.objective],
     fx: [], banner: null, activeEnemyId: null,
     rng: makeRng(seed * 7919 + missionIndex * 104729),
-    piratesSunk: 0, busy: false, shotMode: Boolean(shotName),
+    piratesSunk: 0, busy: false, demoMode: Boolean(sceneName),
   };
 }
 
@@ -93,13 +93,13 @@ function setMessage(text) {
 }
 
 const wait = (ms) => new Promise((resolve) => {
-  if (state.shotMode) return resolve();
+  if (state.demoMode) return resolve();
   setTimeout(resolve, ui.fastEnemy && state.phase === 'enemy' ? ms / 3 : ms);
 });
 
 function tweenDraw(unit, toX, toY, ms) {
   return new Promise((resolve) => {
-    if (state.shotMode) { unit.drawX = toX; unit.drawY = toY; return resolve(); }
+    if (state.demoMode) { unit.drawX = toX; unit.drawY = toY; return resolve(); }
     const fromX = unit.drawX, fromY = unit.drawY;
     const started = performance.now();
     const duration = ui.fastEnemy && state.phase === 'enemy' ? ms / 3 : ms;
@@ -456,7 +456,7 @@ function refreshDerived() {
     }
   }
 
-  // Damage preview for the hovered pirate (or the staged preview target in screenshots).
+  // Damage preview for the hovered pirate (or the demo scene's preview target).
   const previewTarget = (ui.hoverUnit && ui.hoverUnit.side === 'enemy')
     ? ui.hoverUnit
     : state.units.find((u) => u.id === ui.previewTargetId && u.alive);
@@ -660,12 +660,12 @@ attachInput(canvas, {
   onCommand: handleCommand,
 });
 
-// Boot: title screen for players, staged mid-battle states for screenshots.
+// Boot: title screen for players; ?scene=… loads a demo scene instead.
 state = createState(0);
 beginPlayerPhase(state);
 selectHero(state.units[0]);
-if (shotName) {
-  applyShotStage(shotName, {
+if (sceneName) {
+  applyDemoScene(sceneName, {
     get state() { return state; },
     set state(value) { state = value; },
     ui, createState, selectHero, showBanner,
@@ -676,7 +676,7 @@ let lastFrame = performance.now();
 function frame(now) {
   const dt = Math.min(0.05, (now - lastFrame) / 1000);
   lastFrame = now;
-  if (!state.shotMode) {
+  if (!state.demoMode) {
     for (const fx of state.fx) fx.t -= dt;
     state.fx = state.fx.filter((fx) => fx.t > 0);
     for (const unit of state.units) if (unit.flash > 0) unit.flash = Math.max(0, unit.flash - dt * 2.4);
@@ -684,7 +684,7 @@ function frame(now) {
     if (ui.message && now > ui.messageUntil) ui.message = '';
   }
   refreshDerived();
-  const time = state.shotMode ? 1200 : now;
+  const time = state.demoMode ? 1200 : now;
   const bg = ctx.createLinearGradient(0, 0, 0, 800);
   bg.addColorStop(0, '#0a2436');
   bg.addColorStop(1, '#071a28');
